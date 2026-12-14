@@ -22,6 +22,7 @@ Self-hosted hub for reading highlights. Import from the Kindle app and Kindle de
 | Source                         | How to get the file                                                              | Color                                                 |
 | ------------------------------ | -------------------------------------------------------------------------------- | ----------------------------------------------------- |
 | Kindle app (Android, iOS, Mac) | Notebook → Share/Export notebook → HTML (works for Send-to-Kindle documents too) | yes                                                   |
+| Kindle app, annotated PDF      | Notebook → Share/Export notebook, when the app sends a PDF of the whole book     | yes                                                   |
 | Kindle device                  | `documents/My Clippings.txt` over USB                                            | no, triage in the app                                 |
 | Readest                        | Annotations → Export → JSON                                                      | yes (no orange: red maps to quote, remap in Settings) |
 
@@ -33,7 +34,9 @@ curl -H "Authorization: Bearer $BOOKWORM_KEY" --data-binary @"My Clippings.txt" 
 
 Or drop files into `inbox/<your account email>/` in the data volume, e.g. with Syncthing. They are imported within seconds and moved to `imported/` (or `failed/` if the format isn't recognized). Dotfiles are ignored, so Syncthing's temporary files are skipped.
 
-Re-importing is idempotent. Highlights are matched on book, normalized text and location, so importing the same highlight from both the notebook HTML and My Clippings.txt merges them and fills in the color, chapter and note. My Clippings.txt is append-only; extended highlights replace their earlier versions. Its metadata is parsed in English, Spanish, German, French, Italian, Portuguese, Dutch, Russian, Japanese and Chinese.
+Kindle PDFs only work through Import in the app: the browser reads the PDF, asks which book it is (the file carries no title or author) and uploads just the highlights. Chapters come from the book's headings, notes from the annotations pages at the end, and words split across lines are rejoined, so a real hyphen at a line break is lost. The PDF has pages instead of locations.
+
+Re-importing is idempotent. Highlights are matched on book, normalized text and location, so importing the same highlight from both the notebook HTML and My Clippings.txt merges them and fills in the color, chapter and note. A highlight with only a page (a Kindle PDF) matches its located copy on text alone. My Clippings.txt is append-only; extended highlights replace their earlier versions. Its metadata is parsed in English, Spanish, German, French, Italian, Portuguese, Dutch, Russian, Japanese and Chinese.
 
 ## Connect Claude (MCP)
 

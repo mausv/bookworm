@@ -51,6 +51,15 @@ describe('kindle notebook html', () => {
     expect(book.highlights).toHaveLength(13)
     expect(byText('sleep')).toBeUndefined()
   })
+
+  it('reads a heading with only a page as a page, not a location', () => {
+    const [paged] = kindleHtml.parse(
+      '<div class="bookTitle">Dune</div><div class="noteHeading">Highlight (<span class="annotation_yellow">yellow</span>) - Chapter 3 > Page 12</div><div class="noteText">spice</div><div class="noteHeading">Note - Chapter 3 > Page 12</div><div class="noteText">melange</div>'
+    )
+    expect(paged.highlights).toEqual([
+      { text: 'spice', color: 'yellow', chapter: 'Chapter 3', page: '12', note: 'melange' },
+    ])
+  })
 })
 
 describe('legacy desktop notebook html', () => {

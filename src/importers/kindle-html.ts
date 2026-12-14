@@ -30,8 +30,9 @@ function parseHeading(heading: HTMLElement, section: string | undefined) {
   const arrow = where.lastIndexOf('>')
   const chapter = arrow === -1 ? section : where.slice(0, arrow).trim() || section
   const tokens = (arrow === -1 ? where : where.slice(arrow + 1)).split('·').map((t) => t.trim())
-  const loc = tokens.at(-1)?.match(/(\d+)\s*$/)?.[1]
-  const page = tokens.length > 1 ? tokens[0].split(/\s+/).at(-1) : undefined
+  const pageOnly = tokens.length === 1 && /^page\s/i.test(tokens[0])
+  const loc = pageOnly ? undefined : tokens.at(-1)?.match(/(\d+)\s*$/)?.[1]
+  const page = tokens.length > 1 || pageOnly ? tokens[0].split(/\s+/).at(-1) : undefined
   return { chapter, page, loc: loc === undefined ? undefined : Number(loc) }
 }
 

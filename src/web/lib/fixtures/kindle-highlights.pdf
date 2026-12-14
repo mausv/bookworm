@@ -1,0 +1,86 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.276 841.89] /Resources << /Font << /F1 5 0 R /F2 6 0 R /F3 13 0 R >> >> /Contents 8 0 R /Annots [10 0 R 11 0 R 12 0 R] >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.276 841.89] /Resources << /Font << /F1 5 0 R >> >> /Contents 9 0 R >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /FirstChar 1 /LastChar 1 /Widths [500] /ToUnicode 7 0 R >>
+endobj
+7 0 obj
+<< /Length 258 >>
+stream
+/CIDInit /ProcSet findresource begin 12 dict begin begincmap
+/CMapName /Adobe-Identity-UCS def /CMapType 2 def
+1 begincodespacerange <00> <FF> endcodespacerange
+1 beginbfchar <01> <0000> endbfchar
+endcmap CMapName currentdict /CMap defineresource pop end end
+endstream
+endobj
+8 0 obj
+<< /Length 334 >>
+stream
+BT /F1 25 Tf 290 760 Td (1) Tj ET
+BT
+/F1 14 Tf 1 0 0 1 55 700 Tm (The crew kept a digni) Tj /F2 14 Tf <01> Tj /F1 14 Tf (ed air and nod-) Tj
+24 TL T* (ded off on the ) Tj /F2 14 Tf <01> Tj /F1 14 Tf (rst ) Tj /F3 14 Tf <01> Tj /F1 14 Tf (oor.) Tj
+0 -24 Td [(Tin-) 20 (eyed men ) (watched them.)] TJ
+ET
+BT /F1 18 Tf 520 18 Td (1) Tj ET
+endstream
+endobj
+9 0 obj
+<< /Length 320 >>
+stream
+BT /F1 16 Tf 55 732 Td (Annotations \(1\)) Tj ET
+BT /F1 18 Tf 72 544 Td (Page 1 | Highlight \(Yellow\)) Tj ET
+BT /F1 18 Tf 87 509 Td (crew) Tj ET
+BT /F1 14 Tf 71 458 Td (Oct 18, 2026) Tj ET
+BT /F1 18 Tf 72 421 Td (Note: a ship's company) Tj ET
+BT /F1 14 Tf 71 370 Td (Oct 12, 2026) Tj ET
+BT /F1 18 Tf 520 18 Td (2) Tj ET
+endstream
+endobj
+10 0 obj
+<< /Type /Annot /Subtype /Highlight /P 3 0 R /F 4 /C [1 0.968627 0.686275] /Rect [83.014 696 112.568 716] /QuadPoints [83.014 716 112.568 716 83.014 696 112.568 696] >>
+endobj
+11 0 obj
+<< /Type /Annot /Subtype /Highlight /P 3 0 R /F 4 /C [1 0.843137 0.682353] /Rect [55 672 289.22 716] /QuadPoints [261.206 716 289.22 716 261.206 696 289.22 696 55 692 97.812 692 55 672 97.812 672] >>
+endobj
+12 0 obj
+<< /Type /Annot /Subtype /Highlight /P 3 0 R /F 4 /C [0.294118 0.85098 0.858824] /Rect [158.488 696 210.624 716] /QuadPoints [158.488 716 210.624 716 158.488 696 210.624 696] >>
+endobj
+13 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /FirstChar 1 /LastChar 1 /Widths [500] /ToUnicode 7 0 R >>
+endobj
+xref
+0 14
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000121 00000 n 
+0000000306 00000 n 
+0000000439 00000 n 
+0000000536 00000 n 
+0000000662 00000 n 
+0000000971 00000 n 
+0000001356 00000 n 
+0000001727 00000 n 
+0000001912 00000 n 
+0000002128 00000 n 
+0000002322 00000 n 
+trailer
+<< /Size 14 /Root 1 0 R >>
+startxref
+2449
+%%EOF

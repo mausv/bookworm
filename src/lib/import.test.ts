@@ -124,6 +124,44 @@ describe('importContent', () => {
   })
 })
 
+describe('highlights that only have a page', () => {
+  const notebook = (...entries: [where: string, text: string][]) =>
+    '<div class="bookTitle">Dune</div><div class="authors">Frank Herbert</div>' +
+    entries
+      .map(
+        ([where, text]) =>
+          `<div class="noteHeading">Highlight (<span class="annotation_yellow">yellow</span>) - ${where}</div><div class="noteText">${text}</div>`
+      )
+      .join('')
+  const rows = (text: string) =>
+    db.select().from(schema.highlight).where(eq(schema.highlight.text, text)).all()
+
+  it('merge into the copy that has a location', () => {
+    importContent(userId, notebook(['Chapter 1 > Location 50', 'melange']))
+    const paged = notebook(['Chapter 1 > Page 7', 'melange'])
+    expect(importContent(userId, paged)).toMatchObject({ books: [{ added: 0, updated: 1 }] })
+    expect(rows('melange')).toMatchObject([{ locStart: 50, page: '7' }])
+    expect(importContent(userId, paged)).toMatchObject({ books: [{ added: 0, unchanged: 1 }] })
+  })
+
+  it('take the location when the located copy arrives later', () => {
+    const paged = notebook(['Page 9', 'kanly'])
+    const located = notebook(['Location 90', 'kanly'])
+    expect(importContent(userId, paged)).toMatchObject({ books: [{ added: 1 }] })
+    expect(importContent(userId, located)).toMatchObject({ books: [{ added: 0, updated: 1 }] })
+    expect(rows('kanly')).toMatchObject([{ locStart: 90, page: '9', dedupKey: 'kanly@90' }])
+    expect(importContent(userId, located)).toMatchObject({ books: [{ unchanged: 1 }] })
+    expect(importContent(userId, paged)).toMatchObject({ books: [{ unchanged: 1 }] })
+    expect(rows('kanly')).toHaveLength(1)
+  })
+
+  it('stay separate when the same text is highlighted on two pages', () => {
+    const twice = notebook(['Page 3', 'crysknife'], ['Page 8', 'crysknife'])
+    expect(importContent(userId, twice)).toMatchObject({ books: [{ added: 2 }] })
+    expect(importContent(userId, twice)).toMatchObject({ books: [{ unchanged: 2 }] })
+  })
+})
+
 describe('Readest import', () => {
   it('maps Readest colors and dedupes on the CFI', () => {
     const json = fixture('readest-annotations.json')

@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm'
+import { and, eq, isNotNull, isNull, or, sql } from 'drizzle-orm'
 import { db } from '@/db'
 import { book, chapter, highlight } from '@/db/schema'
 import { clippings } from '@/importers/clippings'
@@ -29,6 +29,38 @@ export function bookMatchKey(title: string, author?: string | null) {
 
 export function dedupKey(h: Pick<ParsedHighlight, 'text' | 'locStart' | 'cfi' | 'page'>) {
   return `${normalizeText(h.text)}@${h.locStart ?? h.cfi ?? h.page ?? ''}`
+}
+
+function located(h: { locStart?: number | null; cfi?: string | null }) {
+  return h.locStart != null || h.cfi != null
+}
+
+// A Kindle PDF only knows pages, so its highlights can't share a key with the same highlight from
+// an export that has locations. When exactly one side has a location, the text alone matches.
+function findExisting(bookId: string, h: ParsedHighlight, key: string) {
+  const prefix = `${normalizeText(h.text)}@`
+  const length = [...prefix].length
+  return (
+    db
+      .select()
+      .from(highlight)
+      .where(and(eq(highlight.bookId, bookId), eq(highlight.dedupKey, key)))
+      .get() ??
+    db
+      .select()
+      .from(highlight)
+      .where(
+        and(
+          eq(highlight.bookId, bookId),
+          sql`substr(${highlight.dedupKey}, 1, ${length}) = ${prefix}`,
+          sql`instr(substr(${highlight.dedupKey}, ${length + 1}), '@') = 0`,
+          located(h)
+            ? and(isNull(highlight.locStart), isNull(highlight.cfi))
+            : or(isNotNull(highlight.locStart), isNotNull(highlight.cfi))
+        )
+      )
+      .get()
+  )
 }
 
 function upsertBook(userId: string, parsed: Omit<ParsedBook, 'highlights'>, language?: string) {
@@ -80,11 +112,7 @@ function importBook(
     const key = dedupKey(h)
     const type = typeForColor(colors, h.color)
     const chapterId = h.chapter ? (chapters.get(h.chapter) ?? null) : null
-    const existing = db
-      .select()
-      .from(highlight)
-      .where(and(eq(highlight.bookId, target.id), eq(highlight.dedupKey, key)))
-      .get()
+    const existing = findExisting(target.id, h, key)
 
     if (!existing) {
       const { id } = db
@@ -112,6 +140,8 @@ function importBook(
     }
 
     const patch = {
+      ...(located(h) &&
+        !located(existing) && { dedupKey: key, locStart: h.locStart, locEnd: h.locEnd }),
       ...(!existing.color && h.color && { color: h.color }),
       ...(existing.type === 'unclassified' && type !== 'unclassified' && { type }),
       ...(!existing.chapterId && chapterId && { chapterId }),
