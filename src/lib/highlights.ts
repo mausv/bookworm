@@ -124,8 +124,22 @@ export interface HighlightUpdate {
   tags?: string[]
 }
 
+function chapterInBookOf(highlightId: string, chapterId: string) {
+  return (
+    db
+      .select({ id: chapter.id })
+      .from(chapter)
+      .innerJoin(highlight, eq(highlight.bookId, chapter.bookId))
+      .where(and(eq(chapter.id, chapterId), eq(highlight.id, highlightId)))
+      .get() !== undefined
+  )
+}
+
 export function updateHighlight(userId: string, id: string, { tags, ...values }: HighlightUpdate) {
   if (!ownedHighlightIds(userId, [id]).length) return { error: 'Highlight not found' }
+  if (values.chapterId && !chapterInBookOf(id, values.chapterId)) {
+    return { error: 'Chapter not found' }
+  }
   return db.transaction(() => {
     if (Object.keys(values).length) {
       db.update(highlight).set(values).where(eq(highlight.id, id)).run()

@@ -9,6 +9,12 @@ import { handleMcp } from './mcp'
 export function createApp({ webRoot }: { webRoot?: string } = {}) {
   const app = new Hono()
 
+  app.use(async (c, next) => {
+    await next()
+    c.header('X-Content-Type-Options', 'nosniff')
+    c.header('X-Frame-Options', 'DENY')
+    c.header('Referrer-Policy', 'same-origin')
+  })
   app.get('/healthz', (c) => c.json({ ok: true }))
   app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw))
   app.get('/.well-known/oauth-authorization-server', (c) => auth.handler(c.req.raw))

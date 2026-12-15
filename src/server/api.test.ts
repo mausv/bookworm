@@ -30,6 +30,12 @@ describe('public endpoints', () => {
     expect(await (await app.request('/healthz')).json()).toEqual({ ok: true })
   })
 
+  it('forbids framing and content sniffing', async () => {
+    const res = await app.request('/api/books')
+    expect(res.headers.get('x-frame-options')).toBe('DENY')
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff')
+  })
+
   it('rejects API calls without a session or key', async () => {
     expect((await app.request('/api/books')).status).toBe(401)
     const bad = await app.request('/api/books', { headers: { authorization: 'Bearer bkw_nope' } })
