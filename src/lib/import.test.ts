@@ -1,11 +1,12 @@
 import fs from 'node:fs'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
+import { appleBooksDatabases, koboDatabase } from '@/importers/fixtures/databases'
 import { setupTestDb } from '@/test/db'
 
 const { db, schema, insertUser } = await setupTestDb()
 const userId = insertUser().id
-const { addHighlight, importContent } = await import('./import')
+const { addHighlight, importContent, importFiles } = await import('./import')
 const { setColorMapping } = await import('./colors')
 
 const fixture = (name: string) =>
@@ -174,6 +175,96 @@ describe('Readest import', () => {
     expect(highlightByText('highstorm')).toMatchObject({ type: 'quote', color: '#ff8800' })
     expect(highlightByText('chasmfiend')?.type).toBe('unclassified')
     expect(importContent(userId, json)).toMatchObject({ books: [{ added: 0, unchanged: 5 }] })
+  })
+})
+
+describe('KOReader import', () => {
+  it('maps KOReader colors and dedupes on the xpointer', () => {
+    const json = fixture('koreader-highlights.json')
+    expect(importContent(userId, json)).toMatchObject({
+      source: 'koreader',
+      books: [{ title: 'The Hero of Ages', added: 5 }],
+    })
+    expect(highlightByText('kandra')?.type).toBe('vocab')
+    expect(highlightByText('the Well of Ascension')?.type).toBe('lore')
+    expect(highlightByText('obligator')).toMatchObject({ type: 'unclassified', color: 'lighten' })
+    expect(importContent(userId, json)).toMatchObject({ books: [{ added: 0, unchanged: 5 }] })
+  })
+})
+
+describe('importFiles', () => {
+  const apple = appleBooksDatabases()
+  const files = {
+    kobo: { name: 'KoboReader.sqlite', bytes: koboDatabase() },
+    annotations: { name: 'AEAnnotation_v10312011_1727_local.sqlite', bytes: apple.annotations },
+    library: { name: 'BKLibrary-1-091020131601.sqlite', bytes: apple.library },
+  }
+
+  it('imports a Kobo database, classifying by the Kobo colors, and is idempotent', () => {
+    expect(importFiles(userId, [files.kobo])).toMatchObject([
+      {
+        file: 'KoboReader.sqlite',
+        source: 'kobo',
+        books: [
+          { title: 'Mistborn: Secret History', added: 1 },
+          { title: 'The Well of Ascension', added: 3 },
+        ],
+      },
+    ])
+    expect(highlightByText('atium')).toMatchObject({ type: 'vocab', chapterId: expect.any(String) })
+    expect(highlightByText('There’s always another secret.')?.type).toBe('quote')
+    expect(highlightByText('the Deepness')?.type).toBe('lore')
+    expect(highlightByText('the Well')).toMatchObject({ type: 'unclassified', color: 'green' })
+    expect(importFiles(userId, [files.kobo])).toMatchObject([
+      { books: [{ unchanged: 1 }, { unchanged: 3 }] },
+    ])
+  })
+
+  it('imports the Apple Books annotation and library databases together', () => {
+    const [result] = importFiles(userId, [files.annotations, files.library])
+    expect(result).toMatchObject({
+      file: 'AEAnnotation_v10312011_1727_local.sqlite + BKLibrary-1-091020131601.sqlite',
+      source: 'apple-books',
+      books: [{ title: 'The Alloy of Law', added: 5 }],
+    })
+    expect(highlightByText('coinshot')?.type).toBe('vocab')
+    expect(highlightByText('Sometimes, the right thing is the wrong thing.')?.type).toBe('quote')
+    expect(highlightByText('Elendel Basin')?.type).toBe('lore')
+    expect(importFiles(userId, [files.library, files.annotations])).toMatchObject([
+      { books: [{ added: 0, unchanged: 5 }] },
+    ])
+  })
+
+  it('fails an Apple annotation database uploaded without its library', () => {
+    expect(importFiles(userId, [files.annotations])).toEqual([
+      {
+        file: 'AEAnnotation_v10312011_1727_local.sqlite',
+        error: 'Upload the Apple Books library (BKLibrary…sqlite) together with this file',
+      },
+    ])
+  })
+
+  it('reads text files as UTF-8 and rejects unknown or broken databases', () => {
+    const header = Buffer.from('SQLite format 3\0')
+    const broken = Buffer.concat([header, Buffer.alloc(200, 7)])
+    const results = importFiles(
+      userId,
+      [
+        { name: 'notes.txt', bytes: Buffer.from('nothing here') },
+        { name: 'broken.sqlite', bytes: broken },
+        { name: 'KoboReader.sqlite', bytes: files.kobo.bytes },
+      ],
+      'apple-books'
+    )
+    expect(results).toEqual([
+      { file: 'notes.txt', error: 'Unrecognized file format' },
+      { file: 'broken.sqlite', error: 'Unreadable SQLite database' },
+      { file: 'KoboReader.sqlite', error: 'Unrecognized file format' },
+    ])
+    const [readest] = importFiles(userId, [
+      { name: 'annotations.json', bytes: Buffer.from(fixture('readest-annotations.json')) },
+    ])
+    expect(readest).toMatchObject({ file: 'annotations.json', source: 'readest' })
   })
 })
 

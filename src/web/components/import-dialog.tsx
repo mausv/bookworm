@@ -23,7 +23,7 @@ import { invalidateReading } from '@/web/lib/queries'
 import type { Book, ImportResult } from '@/web/lib/types'
 import { cn } from '@/web/lib/utils'
 
-const ACCEPT = '.html,.htm,.txt,.json,.pdf'
+const ACCEPT = '.html,.htm,.txt,.json,.pdf,.sqlite,.db'
 const NEW_BOOK = 'new'
 
 interface PdfBook {
@@ -213,6 +213,9 @@ export function ImportDialog({
             <option value="kindle-html">{t('import.kindleHtml')}</option>
             <option value="clippings">{t('source.clippings')}</option>
             <option value="readest">{t('import.readest')}</option>
+            <option value="koreader">{t('import.koreader')}</option>
+            <option value="kobo">{t('import.kobo')}</option>
+            <option value="apple-books">{t('import.appleBooks')}</option>
           </NativeSelect>
         </div>
 

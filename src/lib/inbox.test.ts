@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
+import { koboDatabase } from '@/importers/fixtures/databases'
 import { setupTestDb } from '@/test/db'
 
 const { dataDir, insertUser } = await setupTestDb()
@@ -27,6 +28,12 @@ describe('processInbox', () => {
   it('moves imported files out of the way and skips dotfiles', () => {
     expect(fs.readdirSync(inbox).sort()).toEqual(['.syncthing.partial.tmp', 'imported'])
     expect(fs.readdirSync(path.join(inbox, 'imported'))[0]).toMatch(/-Mistborn - Notebook\.html$/)
+  })
+
+  it('imports a dropped KoboReader.sqlite', () => {
+    fs.writeFileSync(path.join(inbox, 'KoboReader.sqlite'), koboDatabase())
+    expect(processInbox()).toEqual([{ email: reader.email, file: 'KoboReader.sqlite' }])
+    expect(listBooks(reader.id).map((b) => b.title)).toContain('The Well of Ascension')
   })
 
   it('moves unrecognized files to failed', () => {

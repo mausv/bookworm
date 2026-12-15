@@ -52,6 +52,9 @@ export const es: Messages = {
   'source.kindle-html': 'Cuaderno de Kindle',
   'source.clippings': 'My Clippings.txt',
   'source.readest': 'Readest',
+  'source.koreader': 'KOReader',
+  'source.kobo': 'Kobo',
+  'source.apple-books': 'Apple Books',
   'source.manual': 'Agregado a mano',
 
   'language.en': 'Inglés',
@@ -86,9 +89,9 @@ export const es: Messages = {
   'import.button': 'Importar',
   'import.importing': 'Importando…',
   'import.description':
-    'Una exportación del cuaderno de Kindle (.html o .pdf), My Clippings.txt o una exportación de anotaciones de Readest (.json). Si importas el mismo archivo otra vez, solo se agrega lo nuevo.',
+    'Una exportación del cuaderno de Kindle (.html o .pdf), My Clippings.txt, una exportación de Readest o KOReader (.json), KoboReader.sqlite, o las bases de datos AEAnnotation y BKLibrary de Apple Books (.sqlite) subidas juntas. Si importas el mismo archivo otra vez, solo se agrega lo nuevo.',
   'import.choose': 'Elige archivos o suéltalos aquí',
-  'import.extensions': '.html, .pdf, .txt o .json',
+  'import.extensions': '.html, .pdf, .txt, .json o .sqlite',
   'import.pdfNote': 'Los PDF se leen en este dispositivo. Solo se suben los subrayados.',
   'import.reading': 'Leyendo {name}: página {page} de {total}',
   'import.pdfEmpty': 'No se encontraron subrayados en {name}',
@@ -97,6 +100,9 @@ export const es: Messages = {
   'import.detect': 'Detectar automáticamente',
   'import.kindleHtml': 'Cuaderno de Kindle (HTML)',
   'import.readest': 'Readest (JSON)',
+  'import.koreader': 'KOReader (JSON)',
+  'import.kobo': 'Kobo (KoboReader.sqlite)',
+  'import.appleBooks': 'Apple Books (AEAnnotation + BKLibrary)',
   'import.summary': '{added} nuevos, {updated} actualizados, {unchanged} sin cambios',
 
   'add.button': 'Agregar subrayado',

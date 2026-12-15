@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
+import { appleBooksDatabases, koboDatabase } from '@/importers/fixtures/databases'
 import { setupTestDb } from '@/test/db'
 
 const { insertUser } = await setupTestDb()
@@ -65,8 +66,52 @@ describe('POST /api/import', () => {
 
   it('fails with 422 when nothing imports and 400 for an unknown source', async () => {
     expect((await call('/api/import', { method: 'POST', body: 'nope' })).status).toBe(422)
-    const res = await call('/api/import?source=kobo', { method: 'POST', body: 'x' })
+    const res = await call('/api/import?source=nook', { method: 'POST', body: 'x' })
     expect(res.status).toBe(400)
+  })
+
+  it('imports a raw SQLite body, as curl --data-binary @KoboReader.sqlite sends it', async () => {
+    const res = await call('/api/import?source=kobo', {
+      method: 'POST',
+      body: new Uint8Array(koboDatabase()),
+    })
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({
+      results: [{ file: 'body', source: 'kobo', books: [{ added: 1 }, { added: 3 }] }],
+    })
+  })
+
+  it('imports the Apple Books databases uploaded together', async () => {
+    const { annotations, library } = appleBooksDatabases()
+    const form = new FormData()
+    form.append('file', new File([new Uint8Array(annotations)], 'AEAnnotation.sqlite'))
+    form.append('file', new File([new Uint8Array(library)], 'BKLibrary.sqlite'))
+    const res = await call('/api/import', { method: 'POST', body: form })
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({
+      results: [
+        {
+          file: 'AEAnnotation.sqlite + BKLibrary.sqlite',
+          source: 'apple-books',
+          books: [{ title: 'The Alloy of Law', added: 5 }],
+        },
+      ],
+    })
+  })
+
+  it('fails with 422 when the Apple Books library is missing', async () => {
+    const form = new FormData()
+    form.append('file', new File([new Uint8Array(appleBooksDatabases().annotations)], 'AE.sqlite'))
+    const res = await call('/api/import', { method: 'POST', body: form })
+    expect(res.status).toBe(422)
+    expect(await res.json()).toEqual({
+      results: [
+        {
+          file: 'AE.sqlite',
+          error: 'Upload the Apple Books library (BKLibrary…sqlite) together with this file',
+        },
+      ],
+    })
   })
 })
 

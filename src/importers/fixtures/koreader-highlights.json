@@ -1,0 +1,69 @@
+{
+  "author": "Brandon Sanderson",
+  "created_on": 1792310400,
+  "entries": [
+    {
+      "chapter": "Prologue",
+      "color": "yellow",
+      "drawer": "lighten",
+      "page": 3,
+      "pn_xp": "/body/DocFragment[4]/body/div/p[7]/text().12",
+      "sort": "highlight",
+      "text": "kandra",
+      "time": 1792224000
+    },
+    {
+      "chapter": "Chapter 1",
+      "color": "orange",
+      "drawer": "lighten",
+      "note": "Sazed, always",
+      "page": 14,
+      "pn_xp": "/body/DocFragment[6]/body/div/p[22]/text().0",
+      "sort": "highlight",
+      "text": "  I'm not sure there is a difference between faith and hope.\n",
+      "time": 1792224100
+    },
+    {
+      "chapter": "Chapter 1",
+      "color": "cyan",
+      "drawer": "underscore",
+      "page": 15,
+      "pn_xp": "/body/DocFragment[6]/body/div/p[30]/text().4",
+      "sort": "highlight",
+      "text": "the Well of Ascension",
+      "time": 1792224200
+    },
+    {
+      "chapter": "Chapter 2",
+      "drawer": "lighten",
+      "page": 21,
+      "pn_xp": "/body/DocFragment[7]/body/div/p[2]/text().0",
+      "sort": "highlight",
+      "text": "obligator",
+      "time": 1792224300
+    },
+    {
+      "chapter": "Chapter 2",
+      "color": "gray",
+      "drawer": "strikeout",
+      "page": "xii",
+      "sort": "highlight",
+      "text": "Ruin",
+      "time": 1792224400
+    },
+    {
+      "chapter": "Chapter 3",
+      "color": "yellow",
+      "drawer": "lighten",
+      "page": 30,
+      "pn_xp": "/body/DocFragment[8]/body/div/p[5]/text().0",
+      "sort": "highlight",
+      "text": "",
+      "time": 1792224500
+    }
+  ],
+  "file": "/mnt/onboard/Books/The Hero of Ages - Brandon Sanderson.epub",
+  "number_of_pages": 724,
+  "title": "The Hero of Ages",
+  "version": "json/1.0.0"
+}

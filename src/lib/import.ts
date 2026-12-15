@@ -1,11 +1,22 @@
 import { and, eq, isNotNull, isNull, or, sql } from 'drizzle-orm'
 import { db } from '@/db'
 import { book, chapter, highlight } from '@/db/schema'
+import { appleBooks } from '@/importers/apple-books'
 import { clippings } from '@/importers/clippings'
+import { isSqlite, openDatabase } from '@/importers/database'
 import { kindleHtml } from '@/importers/kindle-html'
+import { kobo } from '@/importers/kobo'
+import { koreader } from '@/importers/koreader'
 import { readest } from '@/importers/readest'
 import { normalizeText } from '@/importers/text'
-import type { Importer, ParsedBook, ParsedHighlight } from '@/importers/types'
+import type {
+  DatabaseImport,
+  DatabaseImporter,
+  Importer,
+  ParsedBook,
+  ParsedHighlight,
+  UploadedDatabase,
+} from '@/importers/types'
 import type { HighlightType, Source } from '@/shared/types'
 import { ownsBook } from './access'
 import { type ColorMap, getColorMap, typeForColor } from './colors'
@@ -13,7 +24,8 @@ import { getHighlight } from './highlights'
 import { enrichInBackground } from './enrich'
 import { ensureVocab } from './vocab'
 
-export const importers: Importer[] = [kindleHtml, clippings, readest]
+export const importers: Importer[] = [kindleHtml, clippings, readest, koreader]
+const databaseImporters: DatabaseImporter[] = [kobo, appleBooks]
 
 export interface BookImportResult {
   bookId: string
@@ -161,25 +173,90 @@ function importBook(
   return result
 }
 
-export function importContent(userId: string, content: string, source?: Source) {
-  const importer = source
-    ? importers.find((i) => i.source === source)
-    : importers.find((i) => i.detect(content))
-  if (!importer) return { error: 'Unrecognized file format' }
-  const parsed = importer.parse(content)
+function saveBooks(userId: string, source: Source, parsed: ParsedBook[]) {
   if (!parsed.some((b) => b.highlights.length)) return { error: 'No highlights found in the file' }
-  const colors = getColorMap(userId, importer.source)
+  const colors = getColorMap(userId, source)
   const result = db.transaction(() => ({
-    source: importer.source,
+    source,
     books: parsed
       .filter((b) => b.highlights.length)
-      .map((b) => importBook(userId, b, importer.source, colors)),
+      .map((b) => importBook(userId, b, source, colors)),
   }))
   enrichInBackground(
     userId,
     result.books.map((b) => b.bookId)
   )
   return result
+}
+
+export function importContent(userId: string, content: string, source?: Source) {
+  const importer = source
+    ? importers.find((i) => i.source === source)
+    : importers.find((i) => i.detect(content))
+  if (!importer) return { error: 'Unrecognized file format' }
+  return saveBooks(userId, importer.source, importer.parse(content))
+}
+
+function importDatabases(userId: string, databases: UploadedDatabase[], source?: Source) {
+  const pending = new Set(databases)
+  const results = []
+  for (const importer of databaseImporters) {
+    if (source && importer.source !== source) continue
+    const claimed = [...pending].filter((d) => importer.detect(d))
+    if (!claimed.length) continue
+    for (const d of claimed) pending.delete(d)
+    let imports: DatabaseImport[]
+    try {
+      imports = importer.parse(claimed)
+    } catch (error) {
+      imports = [
+        {
+          files: claimed.map((d) => d.file),
+          error: `Could not read the database: ${String(error)}`,
+        },
+      ]
+    }
+    for (const i of imports) {
+      const file = i.files.join(' + ')
+      results.push(
+        'error' in i
+          ? { file, error: i.error }
+          : { file, ...saveBooks(userId, importer.source, i.books) }
+      )
+    }
+  }
+  for (const d of pending) results.push({ file: d.file, error: 'Unrecognized file format' })
+  return results
+}
+
+// SQLite files go to the database importers together, so files that belong together (the Apple
+// Books annotation and library databases) can be read as one; anything else is UTF-8 text.
+export function importFiles(
+  userId: string,
+  files: { name: string; bytes: Uint8Array }[],
+  source?: Source
+) {
+  const results = []
+  const databases: UploadedDatabase[] = []
+  for (const { name, bytes } of files) {
+    if (!isSqlite(bytes)) {
+      results.push({
+        file: name,
+        ...importContent(userId, new TextDecoder().decode(bytes), source),
+      })
+      continue
+    }
+    try {
+      databases.push(openDatabase(name, bytes))
+    } catch {
+      results.push({ file: name, error: 'Unreadable SQLite database' })
+    }
+  }
+  try {
+    return [...results, ...importDatabases(userId, databases, source)]
+  } finally {
+    for (const d of databases) d.db.close()
+  }
 }
 
 export interface ManualHighlight {

@@ -9,6 +9,9 @@ export const DEFAULT_COLOR_MAP: Record<Source, ColorMap> = {
   'kindle-html': { yellow: 'vocab', orange: 'quote', aqua: 'lore', blue: 'lore' },
   clippings: {},
   readest: { yellow: 'vocab', red: 'quote', '#ff8800': 'quote', blue: 'lore' },
+  koreader: { yellow: 'vocab', orange: 'quote', cyan: 'lore', blue: 'lore' },
+  kobo: { yellow: 'vocab', pink: 'quote', blue: 'lore' },
+  'apple-books': { yellow: 'vocab', pink: 'quote', blue: 'lore' },
   manual: {},
 }
 

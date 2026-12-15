@@ -18,7 +18,7 @@ import { highlightType, id, loreKind, tags, vocabStatus } from '@/lib/validation
 import { listVocab, setVocabStatus, updateVocab } from '@/lib/vocab'
 import { HIGHLIGHT_TYPES } from '@/shared/types'
 
-const INSTRUCTIONS = `Reading highlights from the user's books (Kindle, Readest), organized as book → chapter → highlight.
+const INSTRUCTIONS = `Reading highlights from the user's books (Kindle, Readest, KOReader, Kobo, Apple Books), organized as book → chapter → highlight.
 Highlight types follow the user's color convention:
 - vocab (yellow): a word or phrase the user didn't know. Each has a vocab entry (term, definition, part of speech, examples, synonyms, antonyms, translation, status new|learning|known). The highlight text may include surrounding words; the term is the word itself.
 - quote (orange): a phrase the user liked.

@@ -17,7 +17,7 @@ import {
 } from '@/lib/highlights'
 import { defineMissing } from '@/lib/dictionary'
 import { bookMarkdown, jsonDump, vocabTsv } from '@/lib/export'
-import { addHighlight, importContent } from '@/lib/import'
+import { addHighlight, importFiles } from '@/lib/import'
 import {
   deleteLore,
   listLore,
@@ -251,20 +251,19 @@ export const api = new Hono<Env>()
     const sourceParam = c.req.query('source')
     const forced = query(source, sourceParam)
     if (sourceParam && !forced) return c.json({ error: `Unknown source ${sourceParam}` }, 400)
-    const files: { name: string; content: string }[] = []
+    const files: { name: string; bytes: Uint8Array }[] = []
     if (c.req.header('content-type')?.startsWith('multipart/form-data')) {
       const form = await c.req.formData()
       for (const value of form.getAll('file')) {
-        if (value instanceof File) files.push({ name: value.name, content: await value.text() })
+        if (value instanceof File) {
+          files.push({ name: value.name, bytes: new Uint8Array(await value.arrayBuffer()) })
+        }
       }
     } else {
-      files.push({ name: 'body', content: await c.req.text() })
+      files.push({ name: 'body', bytes: new Uint8Array(await c.req.arrayBuffer()) })
     }
     if (!files.length) return c.json({ error: 'No file uploaded' }, 400)
-    const results = files.map((f) => ({
-      file: f.name,
-      ...importContent(c.get('userId'), f.content, forced),
-    }))
+    const results = importFiles(c.get('userId'), files, forced)
     const failed = results.every((r) => 'error' in r)
     return c.json({ results }, failed ? 422 : 200)
   })

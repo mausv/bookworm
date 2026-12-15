@@ -50,6 +50,9 @@ export const en = {
   'source.kindle-html': 'Kindle notebook',
   'source.clippings': 'My Clippings.txt',
   'source.readest': 'Readest',
+  'source.koreader': 'KOReader',
+  'source.kobo': 'Kobo',
+  'source.apple-books': 'Apple Books',
   'source.manual': 'Added by hand',
 
   'language.en': 'English',
@@ -84,9 +87,9 @@ export const en = {
   'import.button': 'Import',
   'import.importing': 'Importing…',
   'import.description':
-    'A Kindle notebook export (.html or .pdf), My Clippings.txt or a Readest annotations export (.json). Re-importing the same file only adds what’s new.',
+    'A Kindle notebook export (.html or .pdf), My Clippings.txt, a Readest or KOReader export (.json), KoboReader.sqlite, or the Apple Books AEAnnotation and BKLibrary databases (.sqlite) uploaded together. Re-importing the same file only adds what’s new.',
   'import.choose': 'Choose files or drop them here',
-  'import.extensions': '.html, .pdf, .txt or .json',
+  'import.extensions': '.html, .pdf, .txt, .json or .sqlite',
   'import.pdfNote': 'PDFs are read on this device. Only the highlights are uploaded.',
   'import.reading': 'Reading {name}: page {page} of {total}',
   'import.pdfEmpty': 'No highlights found in {name}',
@@ -95,6 +98,9 @@ export const en = {
   'import.detect': 'Detect automatically',
   'import.kindleHtml': 'Kindle notebook (HTML)',
   'import.readest': 'Readest (JSON)',
+  'import.koreader': 'KOReader (JSON)',
+  'import.kobo': 'Kobo (KoboReader.sqlite)',
+  'import.appleBooks': 'Apple Books (AEAnnotation + BKLibrary)',
   'import.summary': '{added} added, {updated} updated, {unchanged} unchanged',
 
   'add.button': 'Add highlight',

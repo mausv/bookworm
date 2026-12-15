@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { db, inboxDir } from '@/db'
 import { user } from '@/db/schema'
-import { importContent } from './import'
+import { importFiles } from './import'
 
 const DONE = 'imported'
 const FAILED = 'failed'
@@ -27,7 +27,7 @@ export function processInbox(settledMs = 0) {
       if (!entry.isFile() || entry.name.startsWith('.')) continue
       const file = path.join(dir, entry.name)
       if (settledMs && Date.now() - fs.statSync(file).mtimeMs < settledMs) continue
-      const result = importContent(id, fs.readFileSync(file, 'utf8'))
+      const [result] = importFiles(id, [{ name: entry.name, bytes: fs.readFileSync(file) }])
       const error = 'error' in result ? result.error : undefined
       move(file, error ? FAILED : DONE)
       results.push({ email, file: entry.name, error })
