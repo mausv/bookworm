@@ -136,6 +136,7 @@ function QuizRound({
       setResult({ ...data, answer })
       if (data.correct) setScore((s) => s + 1)
       void queryClient.invalidateQueries({ queryKey: ['vocab'] })
+      void queryClient.invalidateQueries({ queryKey: ['due'] })
     },
     onError: (error) => toast.error(error.message),
   })

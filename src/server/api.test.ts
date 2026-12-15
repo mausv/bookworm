@@ -191,11 +191,14 @@ describe('quiz and exports', () => {
     const { items } = await (await call('/api/vocab?limit=2')).json()
     const res = await json('POST', '/api/reviews', {
       reviews: [
-        { vocabId: items[0].id, mode: 'card', correct: false },
-        { vocabId: items[1].id, mode: 'match', correct: true },
+        { vocabId: items[0].id, mode: 'card', grade: 'again' },
+        { vocabId: items[1].id, mode: 'match', grade: 'good' },
       ],
     })
     expect(await res.json()).toEqual({ recorded: 2 })
+    expect(
+      (await json('POST', '/api/reviews', { reviews: [{ ...items[0], grade: 'x' }] })).status
+    ).toBe(400)
     expect((await json('POST', '/api/reviews', { reviews: [] })).status).toBe(400)
     const history = await (await call('/api/history?tz=300')).json()
     expect(history).toMatchObject({ reviews: expect.any(Number), streak: 1 })
@@ -203,6 +206,21 @@ describe('quiz and exports', () => {
     const revise = await (await call('/api/vocab?studied=true&revise=true&sort=revise')).json()
     expect(revise.items.map((v: { id: string }) => v.id)).toContain(items[0].id)
     expect(revise.items[0]).toMatchObject({ reviews: expect.any(Number) })
+  })
+
+  it('serves the due queue and its counts', async () => {
+    const counts = await (await call('/api/reviews/due?tz=300')).json()
+    expect(counts).toEqual({
+      due: expect.any(Number),
+      fresh: expect.any(Number),
+      waiting: expect.any(Number),
+    })
+    const queue = await (await call('/api/reviews/queue')).json()
+    expect(queue.items.length).toBe(Math.min(200, queue.due + queue.fresh))
+    expect(queue.items[0]).toMatchObject({ term: expect.any(String), intervalDays: 0 })
+    const history = await (await call('/api/history')).json()
+    expect(history.forecast).toHaveLength(14)
+    expect(history.books[0]).toMatchObject({ title: expect.any(String), new: expect.any(Number) })
   })
 
   it('downloads Markdown, TSV and JSON exports', async () => {

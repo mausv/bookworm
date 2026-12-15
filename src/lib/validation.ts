@@ -8,6 +8,7 @@ import {
   VOCAB_SORTS,
   VOCAB_STATUSES,
 } from '@/shared/types'
+import { GRADES } from './schedule'
 
 export const id = z.string().min(1)
 export const highlightType = z.enum(HIGHLIGHT_TYPES)
@@ -107,7 +108,14 @@ export const vocabSort = z.enum(VOCAB_SORTS)
 
 export const reviewsSchema = z.object({
   reviews: z
-    .array(z.object({ vocabId: id, mode: z.enum(['card', 'match']), correct: z.boolean() }))
+    .array(
+      z.object({
+        vocabId: id,
+        mode: z.enum(['card', 'match']),
+        grade: z.enum(GRADES),
+        at: z.number().int().positive().optional(),
+      })
+    )
     .min(1)
     .max(200),
 })

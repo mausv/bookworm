@@ -4,17 +4,19 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { NativeSelect } from '@/components/ui/native-select'
+import type { Grade } from '@/lib/schedule'
 import type { VocabStatus } from '@/shared/types'
 import { api } from '@/web/lib/api'
-import { type MessageKey, useT } from '@/web/lib/i18n'
-import { type CardGrade, nextStatus, splitTerm } from '@/web/lib/review'
-import type { Page, Vocab } from '@/web/lib/types'
+import { type MessageKey, useLocale, useT } from '@/web/lib/i18n'
+import { nextDue, postReviews, splitTerm } from '@/web/lib/review'
+import { timeUntil } from '@/web/lib/time'
+import type { DueQueue, Page, Vocab } from '@/web/lib/types'
 import { withQuery } from '@/web/lib/url'
 import type { Scope } from '@/web/pages/review'
 import { LookupLinks, SeenBadge, StatusChip, Translation, WordRelations } from './vocab-list'
 
 const FILTERS = {
-  due: { label: 'cards.filterDue', statuses: ['new', 'learning'] },
+  due: { label: 'cards.filterDue', statuses: [] },
   new: { label: 'cards.filterNew', statuses: ['new'] },
   learning: { label: 'cards.filterLearning', statuses: ['learning'] },
   known: { label: 'cards.filterKnown', statuses: ['known'] },
@@ -23,14 +25,15 @@ const FILTERS = {
 
 type Filter = keyof typeof FILTERS
 
-const GRADES: { grade: CardGrade; label: MessageKey }[] = [
+const GRADES: { grade: Grade; label: MessageKey }[] = [
   { grade: 'again', label: 'cards.again' },
   { grade: 'good', label: 'cards.good' },
-  { grade: 'known', label: 'status.known' },
+  { grade: 'easy', label: 'status.known' },
 ]
 
 export function Flashcards({ scope }: { scope: Scope }) {
   const t = useT()
+  const { locale } = useLocale()
   const queryClient = useQueryClient()
   const [filter, setFilter] = useState<Filter>(scope.revise ? 'all' : 'due')
   const [index, setIndex] = useState(0)
@@ -39,38 +42,37 @@ export function Flashcards({ scope }: { scope: Scope }) {
   const deck = useQuery({
     queryKey: ['flashcards', scope, filter],
     queryFn: async () => {
+      if (filter === 'due') {
+        const queue = await api<DueQueue>(
+          withQuery('/reviews/queue', {
+            bookId: scope.bookId,
+            chapterId: scope.chapterId,
+            tz: new Date().getTimezoneOffset(),
+          })
+        )
+        return { cards: queue.items, waiting: queue.waiting, startedAt: Date.now() }
+      }
       const pages = await Promise.all(
         FILTERS[filter].statuses.map((status) =>
           api<Page<Vocab>>(withQuery('/vocab', { ...scope, status, limit: 200 }))
         )
       )
-      return pages.flatMap((p) => p.items)
+      return { cards: pages.flatMap((p) => p.items), waiting: 0, startedAt: Date.now() }
     },
     staleTime: Infinity,
     gcTime: 0,
     refetchOnWindowFocus: false,
   })
 
-  const grade = useMutation({
-    mutationFn: async ({
-      id,
-      status,
-      changed,
-      correct,
-    }: {
-      id: string
-      status: VocabStatus
-      changed: boolean
-      correct: boolean
-    }) => {
-      await api('/reviews', {
-        method: 'POST',
-        json: { reviews: [{ vocabId: id, mode: 'card', correct }] },
-      })
-      if (changed) await api(`/vocab/${id}`, { method: 'PATCH', json: { status } })
-    },
+  const review = useMutation({
+    mutationFn: ({ id, grade }: { id: string; grade: Grade }) =>
+      postReviews([{ vocabId: id, mode: 'card', grade }]),
     onError: (error) => toast.error(error.message),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['vocab'] }),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['vocab'] }),
+        queryClient.invalidateQueries({ queryKey: ['due'] }),
+      ]),
   })
 
   function restart(next: Filter = filter) {
@@ -101,17 +103,31 @@ export function Flashcards({ scope }: { scope: Scope }) {
   if (deck.isPending) return filterSelect
   if (deck.error) return <p className="text-destructive">{deck.error.message}</p>
 
-  const cards = deck.data
+  const { cards, waiting, startedAt } = deck.data
   const card = cards.at(index)
 
   if (!cards.length) {
     return (
       <div className="space-y-6">
         {filterSelect}
-        <div className="space-y-2 py-6">
-          <p className="font-heading text-2xl">{t('cards.emptyTitle')}</p>
-          <p className="text-muted-foreground">{t('cards.emptyBody')}</p>
-        </div>
+        {filter === 'due' ? (
+          <div className="space-y-3 py-6">
+            <p className="font-heading text-2xl">{t('cards.dueEmptyTitle')}</p>
+            <p className="text-muted-foreground">
+              {waiting ? t('cards.waiting', { count: waiting }) : t('cards.dueEmptyBody')}
+            </p>
+            {waiting > 0 && (
+              <Button variant="outline" onClick={() => restart('new')}>
+                {t('cards.studyNew')}
+              </Button>
+            )}
+          </div>
+        ) : (
+          <div className="space-y-2 py-6">
+            <p className="font-heading text-2xl">{t('cards.emptyTitle')}</p>
+            <p className="text-muted-foreground">{t('cards.emptyBody')}</p>
+          </div>
+        )}
       </div>
     )
   }
@@ -125,10 +141,9 @@ export function Flashcards({ scope }: { scope: Scope }) {
     )
   }
 
-  function answer(g: CardGrade) {
+  function answer(grade: Grade) {
     if (!card) return
-    const status = nextStatus(g, card.status)
-    grade.mutate({ id: card.id, status, changed: status !== card.status, correct: g !== 'again' })
+    review.mutate({ id: card.id, grade })
     setIndex((i) => i + 1)
     setRevealed(false)
   }
@@ -198,14 +213,18 @@ export function Flashcards({ scope }: { scope: Scope }) {
 
       {revealed && (
         <div className="grid grid-cols-3 gap-2">
-          {GRADES.map(({ grade: g, label }) => (
+          {GRADES.map(({ grade, label }) => (
             <Button
-              key={g}
-              variant={g === 'good' ? 'default' : 'outline'}
+              key={grade}
+              variant={grade === 'good' ? 'default' : 'outline'}
               size="lg"
-              onClick={() => answer(g)}
+              className="h-auto flex-col gap-0 py-2"
+              onClick={() => answer(grade)}
             >
               {t(label)}
+              <span className="text-xs font-normal opacity-70">
+                {timeUntil(nextDue(card, grade, startedAt), locale, startedAt)}
+              </span>
             </Button>
           ))}
         </div>

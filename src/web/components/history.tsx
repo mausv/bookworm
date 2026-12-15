@@ -64,7 +64,7 @@ export function History({
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat label={t('history.reviews')} value={s.reviews} />
         <Stat label={t('history.accuracy')} value={`${percent(s.correct, s.reviews)}%`} />
-        <Stat label={t('history.words')} value={s.words} />
+        <Stat label={t('history.due')} value={s.due.due} />
         <Stat
           label={t('history.streak')}
           value={t('history.days', { count: s.streak })}
@@ -72,6 +72,8 @@ export function History({
         />
       </dl>
       <DailyChart summary={s} />
+      <Forecast summary={s} />
+      <BookProgress books={s.books} />
       <WordHistory scope={scope} onPractice={onPractice} />
     </div>
   )
@@ -135,6 +137,73 @@ function DailyChart({ summary }: { summary: StudySummary }) {
         <span>{t('history.today')}</span>
       </div>
     </figure>
+  )
+}
+
+function Forecast({ summary }: { summary: StudySummary }) {
+  const t = useT()
+  const max = Math.max(1, ...summary.forecast.map((d) => d.count))
+  const total = summary.forecast.reduce((sum, d) => sum + d.count, 0)
+  if (!total) return null
+
+  return (
+    <figure className="space-y-2">
+      <figcaption className="text-sm text-muted-foreground">
+        {t('history.forecast', { count: total })}
+      </figcaption>
+      <div
+        role="img"
+        aria-label={t('history.forecast', { count: total })}
+        className="flex h-20 items-end gap-1"
+      >
+        {summary.forecast.map((d) => (
+          <div
+            key={d.day}
+            title={`${d.day}: ${d.count}`}
+            className={cn(
+              'flex-1 rounded-t-sm',
+              d.count ? 'bg-lore' : 'bg-border',
+              d.day === summary.today && 'ring-1 ring-foreground/40'
+            )}
+            style={{ height: d.count ? `${Math.max(10, (d.count / max) * 100)}%` : '4%' }}
+          />
+        ))}
+      </div>
+      <div className="flex justify-between text-xs text-muted-foreground">
+        <span>{t('history.today')}</span>
+        <span>{t('history.forecastEnd')}</span>
+      </div>
+    </figure>
+  )
+}
+
+function BookProgress({ books }: { books: StudySummary['books'] }) {
+  const t = useT()
+  if (!books.length) return null
+
+  return (
+    <section className="space-y-3">
+      <h2 className="text-2xl">{t('history.booksTitle')}</h2>
+      <ul className="space-y-3">
+        {books.map((b) => {
+          const total = b.new + b.learning + b.known
+          return (
+            <li key={b.bookId} className="space-y-1">
+              <div className="flex items-baseline justify-between gap-3 text-sm">
+                <span className="truncate font-medium">{b.title}</span>
+                <span className="shrink-0 text-muted-foreground tabular-nums">
+                  {t('history.bookProgress', { known: b.known, learning: b.learning, total })}
+                </span>
+              </div>
+              <div className="flex h-2 overflow-hidden rounded-full bg-border" aria-hidden>
+                <div className="bg-foreground" style={{ width: `${percent(b.known, total)}%` }} />
+                <div className="bg-vocab" style={{ width: `${percent(b.learning, total)}%` }} />
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
   )
 }
 

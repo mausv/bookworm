@@ -1,8 +1,8 @@
-import { and, desc, eq, inArray, isNotNull, ne, sql } from 'drizzle-orm'
+import { and, eq, isNotNull, ne } from 'drizzle-orm'
 import { db } from '@/db'
 import { quizAttempt, vocabEntry } from '@/db/schema'
-import type { VocabStatus } from '@/shared/types'
 import { ownedVocabIds } from './access'
+import { applyGrade } from './queue'
 import { selectVocab, vocabConditions } from './vocab'
 
 export type QuizMode = 'choice' | 'typed'
@@ -88,7 +88,12 @@ function scopedVocab(userId: string, scope: QuizScope, column: TextColumn = voca
     .all()
 }
 
-const STATUS_ORDER = { new: 0, learning: 0, known: 1 }
+// Words that are due come first, then new ones, then the rest.
+function byUrgency(now: number) {
+  const rank = ({ dueAt }: { dueAt: Date | null }) =>
+    dueAt === null ? 1 : dueAt.getTime() <= now ? 0 : 2
+  return (a: { dueAt: Date | null }, b: { dueAt: Date | null }) => rank(a) - rank(b)
+}
 
 export function buildQuiz(
   userId: string,
@@ -98,9 +103,7 @@ export function buildQuiz(
 ): QuizQuestion[] {
   const inScope = scopedVocab(userId, scope)
   const pool = inScope.length >= 4 ? inScope : scopedVocab(userId, {})
-  const picked = shuffle(inScope, random)
-    .sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status])
-    .slice(0, count)
+  const picked = shuffle(inScope, random).sort(byUrgency(Date.now())).slice(0, count)
 
   return picked.map((v) => {
     const direction: QuizDirection = random() < 0.5 ? 'definition' : 'term'
@@ -143,7 +146,7 @@ export function buildMatch(
   const column = pair === 'translation' ? vocabEntry.translation : vocabEntry.definition
   const seen = new Set<string>()
   return shuffle(scopedVocab(userId, scope, column), random)
-    .sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status])
+    .sort(byUrgency(Date.now()))
     .flatMap((v) => {
       const answer = (pair === 'translation' ? v.translation : v.definition) ?? ''
       const keys = [normalizeAnswer(v.term), normalizeAnswer(answer)]
@@ -178,20 +181,6 @@ function isCorrect(
   return { correct: close, close }
 }
 
-function nextStatus(vocabId: string, current: VocabStatus, correct: boolean): VocabStatus {
-  if (!correct) return 'learning'
-  if (current === 'new') return 'learning'
-  if (current === 'known') return 'known'
-  const recent = db
-    .select({ correct: quizAttempt.correct })
-    .from(quizAttempt)
-    .where(and(eq(quizAttempt.vocabId, vocabId), inArray(quizAttempt.mode, ['choice', 'typed'])))
-    .orderBy(desc(quizAttempt.createdAt), desc(sql`rowid`))
-    .limit(2)
-    .all()
-  return recent.length === 2 && recent.every((r) => r.correct) ? 'known' : 'learning'
-}
-
 export interface QuizAnswer {
   vocabId: string
   mode: QuizMode
@@ -199,7 +188,11 @@ export interface QuizAnswer {
   answer: string
 }
 
-export function answerQuiz(userId: string, { vocabId, mode, direction, answer }: QuizAnswer) {
+export function answerQuiz(
+  userId: string,
+  { vocabId, mode, direction, answer }: QuizAnswer,
+  now = Date.now()
+) {
   const entry = ownedVocabIds(userId, [vocabId]).length
     ? db.select().from(vocabEntry).where(eq(vocabEntry.id, vocabId)).get()
     : undefined
@@ -207,16 +200,14 @@ export function answerQuiz(userId: string, { vocabId, mode, direction, answer }:
   const expected = direction === 'term' ? entry.term : (entry.definition ?? '')
   const { correct, close } = isCorrect(answer, expected, mode, direction, entry.translation)
   return db.transaction(() => {
-    const status = nextStatus(vocabId, entry.status, correct)
-    db.insert(quizAttempt).values({ vocabId, mode, correct }).run()
-    if (status !== entry.status) {
-      db.update(vocabEntry).set({ status }).where(eq(vocabEntry.id, vocabId)).run()
-    }
+    db.insert(quizAttempt)
+      .values({ vocabId, mode, correct, createdAt: new Date(now) })
+      .run()
     return {
       correct,
       close,
       expected,
-      status,
+      status: applyGrade(vocabId, correct ? 'good' : 'again', now) ?? entry.status,
       examples: exampleLines(entry.example),
       synonyms: entry.synonyms || null,
       antonyms: entry.antonyms || null,

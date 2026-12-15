@@ -131,10 +131,11 @@ describe('answerQuiz', () => {
     ).toMatchObject({ correct: true, close: true })
   })
 
-  it('marks known after three correct answers in a row and drops back on a miss', () => {
+  it('keeps a word learning within a day and sends a known word back on a miss', () => {
     expect(
       answerQuiz(userId, { vocabId: word, mode: 'choice', direction: 'term', answer: 'quarry' })
-    ).toMatchObject({ status: 'known' })
+    ).toMatchObject({ status: 'learning' })
+    setVocabStatus(userId, [word], 'known')
     const miss = answerQuiz(userId, {
       vocabId: word,
       mode: 'choice',

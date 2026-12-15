@@ -50,6 +50,13 @@
       "when": 1792425005391,
       "tag": "0006_vocab_synonyms",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1797312804025,
+      "tag": "0007_vocab_schedule",
+      "breakpoints": true
     }
   ]
 }

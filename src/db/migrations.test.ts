@@ -27,12 +27,13 @@ function databaseAtInitialSchema() {
       ('h2', 'b1', 'Ruddy', 'k2', 'vocab', 'kindle-html', 2),
       ('h3', 'b1', 'soot', 'k3', 'vocab', 'kindle-html', 3),
       ('h4', 'b2', 'ruddy', 'k4', 'vocab', 'kindle-html', 4);
-    insert into vocab_entry (id, highlight_id, term, definition, created_at) values
-      ('v1', 'h1', 'ruddy', null, 1),
-      ('v2', 'h2', 'Ruddy', 'reddish', 2),
-      ('v3', 'h3', 'soot', null, 3),
-      ('v4', 'h4', 'ruddy', null, 4);
+    insert into vocab_entry (id, highlight_id, term, definition, status, created_at) values
+      ('v1', 'h1', 'ruddy', null, 'new', 1),
+      ('v2', 'h2', 'Ruddy', 'reddish', 'new', 2),
+      ('v3', 'h3', 'soot', null, 'learning', 3),
+      ('v4', 'h4', 'ruddy', null, 'known', 4);
     insert into quiz_attempt (id, vocab_id, mode, correct) values ('q1', 'v1', 'typed', 1), ('q2', 'v3', 'typed', 0);
+    insert into quiz_attempt (id, vocab_id, mode, correct, created_at) values ('q3', 'v4', 'typed', 1, 1000);
   `)
   db.close()
   return file
@@ -64,7 +65,20 @@ describe('per-book vocab migration', () => {
     expect(db.prepare('select id, vocab_id from quiz_attempt order by id').all()).toEqual([
       { id: 'q1', vocab_id: 'v2' },
       { id: 'q2', vocab_id: 'v3' },
+      { id: 'q3', vocab_id: 'v4' },
     ])
+  })
+
+  it('schedules words by their status: learning due now, known three weeks after the last review', () => {
+    const rows = db
+      .prepare<[], { id: string; interval_days: number; due_at: number | null }>(
+        'select id, interval_days, due_at from vocab_entry order by id'
+      )
+      .all()
+    expect(rows[0]).toEqual({ id: 'v2', interval_days: 0, due_at: null })
+    expect(rows[1]).toMatchObject({ id: 'v3', interval_days: 1 })
+    expect(Math.abs((rows[1].due_at ?? 0) - Date.now())).toBeLessThan(60_000)
+    expect(rows[2]).toEqual({ id: 'v4', interval_days: 21, due_at: 1000 + 21 * 86_400_000 })
   })
 
   it('drops the old highlight column', () => {

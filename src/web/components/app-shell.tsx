@@ -6,8 +6,8 @@ import { Button } from '@/components/ui/button'
 import { api } from '@/web/lib/api'
 import { authClient } from '@/web/lib/auth-client'
 import { type MessageKey, useT } from '@/web/lib/i18n'
-import type { Book } from '@/web/lib/types'
-import { loginPath } from '@/web/lib/url'
+import type { Book, DueCounts } from '@/web/lib/types'
+import { loginPath, withQuery } from '@/web/lib/url'
 import { cn } from '@/web/lib/utils'
 import { AppIcon } from './app-icon'
 import { ImportDialog } from './import-dialog'
@@ -38,7 +38,18 @@ export function AppShell() {
     queryKey: ['books'],
     queryFn: () => api<{ books: Book[] }>('/books'),
   })
-  const unclassified = books.data?.books.reduce((sum, b) => sum + b.counts.unclassified, 0) ?? 0
+  const due = useQuery({
+    queryKey: ['due'],
+    queryFn: () =>
+      api<DueCounts>(withQuery('/reviews/due', { tz: new Date().getTimezoneOffset() })),
+  })
+  const counts: Record<string, { count: number; label: MessageKey }> = {
+    '/triage': {
+      count: books.data?.books.reduce((sum, b) => sum + b.counts.unclassified, 0) ?? 0,
+      label: 'nav.unclassifiedSr',
+    },
+    '/review': { count: (due.data?.due ?? 0) + (due.data?.fresh ?? 0), label: 'nav.dueSr' },
+  }
   const context: ShellContext = { openImport: () => setImporting(true) }
 
   return (
@@ -68,7 +79,7 @@ export function AppShell() {
                 }
               >
                 {t(item.label)}
-                {item.to === '/triage' && <CountBadge count={unclassified} />}
+                {counts[item.to] && <CountBadge {...counts[item.to]} />}
               </NavLink>
             ))}
           </nav>
@@ -107,8 +118,8 @@ export function AppShell() {
               >
                 <span className="relative">
                   <item.icon aria-hidden className="size-5" />
-                  {item.to === '/triage' && (
-                    <CountBadge count={unclassified} className="absolute -top-1.5 left-3.5" />
+                  {counts[item.to] && (
+                    <CountBadge {...counts[item.to]} className="absolute -top-1.5 left-3.5" />
                   )}
                 </span>
                 {t(item.label)}
@@ -123,7 +134,15 @@ export function AppShell() {
   )
 }
 
-function CountBadge({ count, className }: { count: number; className?: string }) {
+function CountBadge({
+  count,
+  label,
+  className,
+}: {
+  count: number
+  label: MessageKey
+  className?: string
+}) {
   const t = useT()
   if (!count) return null
   return (
@@ -134,7 +153,7 @@ function CountBadge({ count, className }: { count: number; className?: string })
       )}
     >
       {count > 999 ? '999+' : count}
-      <span className="sr-only"> {t('nav.unclassifiedSr')}</span>
+      <span className="sr-only"> {t(label)}</span>
     </span>
   )
 }

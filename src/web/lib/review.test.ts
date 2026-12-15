@@ -1,23 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { nextStatus, splitTerm } from './review'
+import { nextDue, splitTerm } from './review'
 
-describe('nextStatus', () => {
-  it('moves new cards to learning on again or good', () => {
-    expect(nextStatus('again', 'new')).toBe('learning')
-    expect(nextStatus('good', 'new')).toBe('learning')
+const DAY = 24 * 60 * 60 * 1000
+const now = Date.parse('2026-12-14T15:00:00Z')
+
+describe('nextDue', () => {
+  it('previews when a card comes back for each grade', () => {
+    const card = { dueAt: new Date(now - DAY).toISOString(), intervalDays: 3, ease: 2.5 }
+    expect(nextDue(card, 'again', now)).toBe(now + 10 * 60 * 1000)
+    expect(nextDue(card, 'good', now)).toBe(now + 8 * DAY)
+    expect(nextDue(card, 'easy', now)).toBe(now + 21 * DAY)
   })
 
-  it('keeps learning cards learning on good', () => {
-    expect(nextStatus('good', 'learning')).toBe('learning')
-  })
-
-  it('sends known cards back to learning on again', () => {
-    expect(nextStatus('again', 'known')).toBe('learning')
-    expect(nextStatus('good', 'known')).toBe('known')
-  })
-
-  it('marks known', () => {
-    expect(nextStatus('known', 'new')).toBe('known')
+  it('starts a new card tomorrow', () => {
+    expect(nextDue({ dueAt: null, intervalDays: 0, ease: 2.5 }, 'good', now)).toBe(now + DAY)
   })
 })
 

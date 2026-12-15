@@ -12,3 +12,12 @@ export function timeAgo(ms: number, locale: string, now = Date.now()) {
   }
   return format.format(0, 'second')
 }
+
+export function timeUntil(ms: number, locale: string, now = Date.now()) {
+  const ahead = Math.max(0, ms - now)
+  const format = new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style: 'short' })
+  for (const [unit, size] of UNITS) {
+    if (ahead >= size) return format.format(Math.round(ahead / size), unit)
+  }
+  return format.format(0, 'second')
+}

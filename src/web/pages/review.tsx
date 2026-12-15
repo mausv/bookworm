@@ -8,7 +8,8 @@ import { MatchGame } from '@/web/components/match-game'
 import { Quiz } from '@/web/components/quiz'
 import { api } from '@/web/lib/api'
 import { useT } from '@/web/lib/i18n'
-import type { Book, BookDetail } from '@/web/lib/types'
+import type { Book, BookDetail, DueCounts } from '@/web/lib/types'
+import { withQuery } from '@/web/lib/url'
 import { cn } from '@/web/lib/utils'
 
 export interface Scope {
@@ -40,6 +41,14 @@ export function ReviewPage() {
     queryKey: ['book', bookId],
     queryFn: () => api<{ book: BookDetail }>(`/books/${bookId}`),
     enabled: !!bookId,
+  })
+
+  const due = useQuery({
+    queryKey: ['due', bookId, chapterId],
+    queryFn: () =>
+      api<DueCounts>(
+        withQuery('/reviews/due', { bookId, chapterId, tz: new Date().getTimezoneOffset() })
+      ),
   })
 
   function update(changes: Record<string, string | undefined>) {
@@ -117,6 +126,19 @@ export function ReviewPage() {
           </NativeSelect>
         )}
       </div>
+
+      {due.data && mode !== 'history' && (
+        <p className="text-sm text-muted-foreground tabular-nums">
+          {due.data.due + due.data.fresh === 0
+            ? t('review.caughtUp')
+            : [
+                due.data.due > 0 && t('review.due', { count: due.data.due }),
+                due.data.fresh > 0 && t('review.fresh', { count: due.data.fresh }),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+        </p>
+      )}
 
       {revise && (
         <p className="flex items-center justify-between gap-2 rounded-lg bg-muted/60 px-3 py-2 text-sm">

@@ -1,10 +1,11 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { api } from '@/web/lib/api'
 import { type MessageKey, useT } from '@/web/lib/i18n'
+import { postReviews } from '@/web/lib/review'
 import type { MatchCard } from '@/web/lib/types'
 import { withQuery } from '@/web/lib/url'
 import { cn } from '@/web/lib/utils'
@@ -98,6 +99,7 @@ function MatchRound({
   onAgain: () => void
 }) {
   const t = useT()
+  const queryClient = useQueryClient()
   const [term, setTerm] = useState<string>()
   const [answer, setAnswer] = useState<string>()
   const [matched, setMatched] = useState<string[]>([])
@@ -160,14 +162,15 @@ function MatchRound({
       const ms = elapsedSince(startedAt)
       const key = `bookworm.match.${pair}.${scope.bookId ?? 'all'}.${scope.chapterId ?? 'all'}`
       setResult({ ms, best: swapBest(key, ms) })
-      const reviews = terms.map((c) => ({
-        vocabId: c.vocabId,
-        mode: 'match',
-        correct: !missed.includes(c.vocabId),
-      }))
-      api('/reviews', { method: 'POST', json: { reviews } }).catch((error: Error) =>
-        toast.error(error.message)
+      postReviews(
+        terms.map((c) => ({
+          vocabId: c.vocabId,
+          mode: 'match',
+          grade: missed.includes(c.vocabId) ? 'again' : 'good',
+        }))
       )
+        .then(() => queryClient.invalidateQueries({ queryKey: ['due'] }))
+        .catch((error: Error) => toast.error(error.message))
     }
   }
 

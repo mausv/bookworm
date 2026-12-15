@@ -24,6 +24,7 @@ export const en = {
   'nav.review': 'Review',
   'nav.settings': 'Settings',
   'nav.unclassifiedSr': 'unclassified',
+  'nav.dueSr': 'to review',
 
   'type.vocab': 'Vocab',
   'type.quote': 'Quote',
@@ -241,8 +242,11 @@ export const en = {
   'review.history': 'History',
   'review.mode': 'Mode',
   'review.allChapters': 'All chapters',
+  'review.due': { one: '1 word due', other: '{count} words due' },
+  'review.fresh': { one: '1 new', other: '{count} new' },
+  'review.caughtUp': 'Nothing due right now',
 
-  'cards.filterDue': 'New and learning',
+  'cards.filterDue': 'Due today',
   'cards.filterNew': 'New',
   'cards.filterLearning': 'Learning',
   'cards.filterKnown': 'Known',
@@ -261,6 +265,14 @@ export const en = {
   'cards.noDefinition':
     'No definition yet. Ask Claude to define your new words through the Bookworm connector, or add one in the book.',
   'cards.showDefinition': 'Show definition',
+  'cards.dueEmptyTitle': 'Nothing due right now.',
+  'cards.dueEmptyBody':
+    'Words come back when it’s time to see them again. Pick a different set to keep going.',
+  'cards.waiting': {
+    one: '1 new word is waiting: today’s new words are done.',
+    other: '{count} new words are waiting: today’s new words are done.',
+  },
+  'cards.studyNew': 'Study new words anyway',
 
   'quiz.choice': 'Multiple choice',
   'quiz.typed': 'Type the answer',
@@ -304,7 +316,6 @@ export const en = {
 
   'history.reviews': 'Reviews',
   'history.accuracy': 'Right',
-  'history.words': 'Words studied',
   'history.streak': 'Streak',
   'history.days': { one: '1 day', other: '{count} days' },
   'history.lastDays': {
@@ -325,6 +336,14 @@ export const en = {
   'history.emptyTitle': 'No reviews yet.',
   'history.emptyBody':
     'Flashcards, quizzes and the match game all count. Your history shows up here.',
+  'history.due': 'Due now',
+  'history.forecast': {
+    one: '1 word coming up in the next 14 days',
+    other: '{count} words coming up in the next 14 days',
+  },
+  'history.forecastEnd': 'In 2 weeks',
+  'history.booksTitle': 'Progress by book',
+  'history.bookProgress': '{known} of {total} known, {learning} learning',
   'history.reviseOnly': 'Only words to revise',
   'history.clearRevise': 'Show all words',
   'vocab.studied': {

@@ -5,6 +5,7 @@ import { normalizeText, vocabTerm } from '@/importers/text'
 import type { VocabSort, VocabStatus } from '@/shared/types'
 import { ownedVocabIds } from './access'
 import { page, type PageInput } from './page'
+import { DAY_MS, KNOWN_AFTER_DAYS } from './schedule'
 
 export function termKey(term: string) {
   return normalizeText(term)
@@ -107,6 +108,9 @@ export const vocabColumns = {
   lastReviewed,
   synonyms: vocabEntry.synonyms,
   antonyms: vocabEntry.antonyms,
+  dueAt: vocabEntry.dueAt,
+  intervalDays: vocabEntry.intervalDays,
+  ease: vocabEntry.ease,
   occurrences: sql<number>`(
     select count(*) from highlight h3 where h3.vocab_id = ${vocabEntry.id} and h3.type = 'vocab'
   )`,
@@ -119,7 +123,10 @@ export const vocabColumns = {
 }
 
 export function vocabConditions(userId: string, filter: VocabFilter) {
-  const conditions: SQL[] = [eq(book.userId, userId)]
+  const conditions: SQL[] = [
+    eq(book.userId, userId),
+    sql`exists (select 1 from highlight h5 where h5.vocab_id = ${vocabEntry.id} and h5.type = 'vocab')`,
+  ]
   if (filter.bookId) conditions.push(eq(vocabEntry.bookId, filter.bookId))
   if (filter.chapterId) {
     const inChapter =
@@ -152,7 +159,7 @@ export function selectVocab() {
     .leftJoin(chapter, eq(chapter.id, highlight.chapterId))
 }
 
-function vocabOrder(sort: VocabSort = 'reading') {
+export function vocabOrder(sort: VocabSort = 'reading') {
   const byTerm = asc(vocabEntry.term)
   if (sort === 'revise') return [sql`${reviewsRight} * 1.0 / ${reviews}`, asc(lastReviewed), byTerm]
   if (sort === 'most') return [desc(reviews), byTerm]
@@ -215,18 +222,37 @@ export type VocabUpdate = Partial<
   >
 >
 
+// Setting a status by hand moves the schedule with it: known words rest for three weeks, words
+// sent back to learning are due now, and new words lose their schedule.
+function withSchedule(status: VocabStatus, now = Date.now()) {
+  const { dueAt, intervalDays } = vocabEntry
+  if (status === 'new') return { status, dueAt: null, intervalDays: 0 }
+  if (status === 'known') {
+    return {
+      status,
+      dueAt: sql`case when ${intervalDays} >= ${KNOWN_AFTER_DAYS} then ${dueAt} else ${now + KNOWN_AFTER_DAYS * DAY_MS} end`,
+      intervalDays: sql`max(${intervalDays}, ${KNOWN_AFTER_DAYS})`,
+    }
+  }
+  return {
+    status,
+    dueAt: sql`case when ${intervalDays} >= ${KNOWN_AFTER_DAYS} or ${dueAt} is null then ${now} else ${dueAt} end`,
+    intervalDays: sql`case when ${intervalDays} >= ${KNOWN_AFTER_DAYS} then 1 else ${intervalDays} end`,
+  }
+}
+
 export function setVocabStatus(userId: string, ids: string[], status: VocabStatus) {
   const owned = ownedVocabIds(userId, ids)
   if (!owned.length) return { updated: 0 }
   const { changes } = db
     .update(vocabEntry)
-    .set({ status })
+    .set(withSchedule(status))
     .where(inArray(vocabEntry.id, owned))
     .run()
   return { updated: changes }
 }
 
-export function updateVocab(userId: string, id: string, { term, ...values }: VocabUpdate) {
+export function updateVocab(userId: string, id: string, { term, status, ...values }: VocabUpdate) {
   if (!ownedVocabIds(userId, [id]).length) return { error: 'Vocab entry not found' }
   const renamed = term === undefined ? {} : { term, termKey: termKey(term) }
   if (renamed.termKey !== undefined) {
@@ -249,7 +275,7 @@ export function updateVocab(userId: string, id: string, { term, ...values }: Voc
     if (clash) return { error: `This book already has a vocab entry for "${term}"` }
   }
   db.update(vocabEntry)
-    .set({ ...values, ...renamed })
+    .set({ ...values, ...renamed, ...(status && withSchedule(status)) })
     .where(eq(vocabEntry.id, id))
     .run()
   return { vocab: getVocab(userId, id) }

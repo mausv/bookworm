@@ -21,6 +21,7 @@ import { addHighlight, importContent } from '@/lib/import'
 import { deleteLore, listLore, unlinkLoreHighlight, updateLore, upsertLore } from '@/lib/lore'
 import { listConnectedClients, revokeConnectedClient } from '@/lib/oauth'
 import { recordReviews, studySummary } from '@/lib/history'
+import { dueCounts, dueQueue } from '@/lib/queue'
 import { answerQuiz, buildMatch, buildQuiz } from '@/lib/quiz'
 import {
   addTagsSchema,
@@ -87,6 +88,15 @@ function pageParams(c: Context) {
     cursor: c.req.query('cursor') ?? null,
     limit: Number.isInteger(limit) && limit > 0 ? Math.min(limit, 200) : undefined,
   }
+}
+
+function reviewScope(c: Context) {
+  return { bookId: c.req.query('bookId'), chapterId: c.req.query('chapterId') }
+}
+
+function tzOffset(c: Context) {
+  const minutes = Number(c.req.query('tz'))
+  return Number.isInteger(minutes) && Math.abs(minutes) <= 14 * 60 ? minutes : 0
 }
 
 export const api = new Hono<Env>()
@@ -268,16 +278,15 @@ export const api = new Hono<Env>()
     if (!parsed.success) return invalid(c, parsed.error)
     return c.json(recordReviews(c.get('userId'), parsed.data.reviews))
   })
-  .get('/history', (c) => {
-    const tzOffset = Number(c.req.query('tz'))
-    return c.json(
-      studySummary(
-        c.get('userId'),
-        { bookId: c.req.query('bookId'), chapterId: c.req.query('chapterId') },
-        { tzOffset: Number.isInteger(tzOffset) && Math.abs(tzOffset) <= 14 * 60 ? tzOffset : 0 }
-      )
-    )
-  })
+  .get('/reviews/due', (c) =>
+    c.json(dueCounts(c.get('userId'), reviewScope(c), { tzOffset: tzOffset(c) }))
+  )
+  .get('/reviews/queue', (c) =>
+    c.json(dueQueue(c.get('userId'), reviewScope(c), { tzOffset: tzOffset(c) }))
+  )
+  .get('/history', (c) =>
+    c.json(studySummary(c.get('userId'), reviewScope(c), { tzOffset: tzOffset(c) }))
+  )
   .post('/quiz/answer', async (c) => {
     const parsed = await parseJson(c, quizAnswerSchema)
     if (!parsed.success) return invalid(c, parsed.error)

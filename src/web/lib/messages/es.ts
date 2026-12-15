@@ -26,6 +26,7 @@ export const es: Messages = {
   'nav.review': 'Repasar',
   'nav.settings': 'Ajustes',
   'nav.unclassifiedSr': 'sin clasificar',
+  'nav.dueSr': 'por repasar',
 
   'type.vocab': 'Vocabulario',
   'type.quote': 'Cita',
@@ -241,8 +242,11 @@ export const es: Messages = {
   'review.history': 'Historial',
   'review.mode': 'Modo',
   'review.allChapters': 'Todos los capítulos',
+  'review.due': { one: '1 palabra pendiente', other: '{count} palabras pendientes' },
+  'review.fresh': { one: '1 nueva', other: '{count} nuevas' },
+  'review.caughtUp': 'Nada pendiente por ahora',
 
-  'cards.filterDue': 'Nuevas y en aprendizaje',
+  'cards.filterDue': 'Para hoy',
   'cards.filterNew': 'Nuevas',
   'cards.filterLearning': 'En aprendizaje',
   'cards.filterKnown': 'Sabidas',
@@ -261,6 +265,14 @@ export const es: Messages = {
   'cards.noDefinition':
     'Aún sin definición. Pídele a Claude que defina tus palabras nuevas con el conector de Bookworm, o agrega una en el libro.',
   'cards.showDefinition': 'Ver definición',
+  'cards.dueEmptyTitle': 'Nada pendiente por ahora.',
+  'cards.dueEmptyBody':
+    'Las palabras vuelven cuando toca verlas otra vez. Elige otro grupo para seguir.',
+  'cards.waiting': {
+    one: '1 palabra nueva espera: ya viste las nuevas de hoy.',
+    other: '{count} palabras nuevas esperan: ya viste las nuevas de hoy.',
+  },
+  'cards.studyNew': 'Estudiar palabras nuevas de todos modos',
 
   'quiz.choice': 'Opción múltiple',
   'quiz.typed': 'Escribir la respuesta',
@@ -304,7 +316,6 @@ export const es: Messages = {
 
   'history.reviews': 'Repasos',
   'history.accuracy': 'Aciertos',
-  'history.words': 'Palabras estudiadas',
   'history.streak': 'Racha',
   'history.days': { one: '1 día', other: '{count} días' },
   'history.lastDays': {
@@ -325,6 +336,14 @@ export const es: Messages = {
   'history.emptyTitle': 'Aún no hay repasos.',
   'history.emptyBody':
     'Las tarjetas, los quizzes y el juego de parejas cuentan. Tu historial aparece aquí.',
+  'history.due': 'Pendientes',
+  'history.forecast': {
+    one: '1 palabra en los próximos 14 días',
+    other: '{count} palabras en los próximos 14 días',
+  },
+  'history.forecastEnd': 'En 2 semanas',
+  'history.booksTitle': 'Avance por libro',
+  'history.bookProgress': '{known} de {total} sabidas, {learning} en aprendizaje',
   'history.reviseOnly': 'Solo palabras por repasar',
   'history.clearRevise': 'Ver todas las palabras',
   'vocab.studied': {

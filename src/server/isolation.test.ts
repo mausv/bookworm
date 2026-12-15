@@ -94,6 +94,10 @@ describe('reading another user’s library', () => {
     `/quiz?chapterId=${chapter.id}`,
     `/quiz/match?bookId=${book.id}`,
     `/history?bookId=${book.id}`,
+    '/history',
+    `/reviews/due?bookId=${book.id}`,
+    `/reviews/queue?bookId=${book.id}`,
+    '/reviews/queue',
     `/export/vocab.tsv?bookId=${book.id}`,
     '/export/json',
     '/api-keys',
@@ -141,7 +145,7 @@ describe('changing another user’s library', () => {
     const tag = await call('/highlights/tags', 'POST', { ids: [highlight.id], tags: ['x'] })
     expect(await tag.json()).toEqual({ tagged: 0 })
     const reviews = await call('/reviews', 'POST', {
-      reviews: [{ vocabId: vocab.id, mode: 'card', correct: true }],
+      reviews: [{ vocabId: vocab.id, mode: 'card', grade: 'good' }],
     })
     expect(await reviews.json()).toEqual({ recorded: 0 })
   })

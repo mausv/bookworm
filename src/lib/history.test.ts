@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { setupTestDb } from '@/test/db'
 
@@ -46,14 +47,14 @@ review(shaod, true, 3)
 describe('recordReviews', () => {
   it("records reviews only for the user's own words", () => {
     const stranger = insertUser().id
-    expect(recordReviews(stranger, [{ vocabId: ash, mode: 'match', correct: true }])).toEqual({
+    expect(recordReviews(stranger, [{ vocabId: ash, mode: 'match', grade: 'good' }])).toEqual({
       recorded: 0,
     })
     const word = addWord(other.id, 'aon')
     expect(
       recordReviews(userId, [
-        { vocabId: word, mode: 'match', correct: true },
-        { vocabId: 'nope', mode: 'card', correct: false },
+        { vocabId: word, mode: 'match', grade: 'good' },
+        { vocabId: 'nope', mode: 'card', grade: 'again' },
       ])
     ).toEqual({ recorded: 1 })
   })
@@ -61,7 +62,7 @@ describe('recordReviews', () => {
 
 describe('studySummary', () => {
   it('counts reviews, accuracy, words and the streak within the scope', () => {
-    expect(studySummary(userId, { bookId: book.id }, { now })).toEqual({
+    expect(studySummary(userId, { bookId: book.id }, { now })).toMatchObject({
       reviews: 5,
       correct: 4,
       words: 3,
@@ -117,17 +118,79 @@ describe('listVocab study filters', () => {
   })
 })
 
-describe('quiz status', () => {
-  it('only counts quiz answers towards known', () => {
+describe('scheduling from reviews', () => {
+  function scheduleOf(vocabId: string) {
+    return db
+      .select({
+        status: schema.vocabEntry.status,
+        intervalDays: schema.vocabEntry.intervalDays,
+        dueAt: schema.vocabEntry.dueAt,
+      })
+      .from(schema.vocabEntry)
+      .where(eq(schema.vocabEntry.id, vocabId))
+      .get()
+  }
+
+  it('moves a word along only when it is due, whatever the review mode', () => {
     const word = addWord(other.id, 'koloss')
-    const answer = () =>
-      answerQuiz(userId, { vocabId: word, mode: 'typed', direction: 'term', answer: 'koloss' })
-    expect(answer()).toMatchObject({ status: 'learning' })
-    recordReviews(userId, [
-      { vocabId: word, mode: 'card', correct: true },
-      { vocabId: word, mode: 'match', correct: true },
-    ])
-    expect(answer()).toMatchObject({ status: 'learning' })
-    expect(answer()).toMatchObject({ status: 'known' })
+    const answer = (at: number) =>
+      answerQuiz(userId, { vocabId: word, mode: 'typed', direction: 'term', answer: 'koloss' }, at)
+    expect(answer(now)).toMatchObject({ status: 'learning' })
+    recordReviews(
+      userId,
+      [
+        { vocabId: word, mode: 'card', grade: 'good' },
+        { vocabId: word, mode: 'match', grade: 'good' },
+      ],
+      now + 1000
+    )
+    expect(scheduleOf(word)).toMatchObject({ intervalDays: 1, dueAt: new Date(now + DAY) })
+    recordReviews(userId, [{ vocabId: word, mode: 'card', grade: 'good' }], now + DAY)
+    expect(scheduleOf(word)).toMatchObject({ intervalDays: 3, status: 'learning' })
+    expect(answer(now + 4 * DAY)).toMatchObject({ status: 'learning' })
+    expect(answer(now + 12 * DAY)).toMatchObject({ status: 'learning' })
+    expect(answer(now + 32 * DAY)).toMatchObject({ status: 'known' })
+    expect(scheduleOf(word)).toMatchObject({ intervalDays: 50 })
+  })
+
+  it('starts a missed word over and marks a word known on "easy"', () => {
+    const word = addWord(other.id, 'inquisitor')
+    recordReviews(userId, [{ vocabId: word, mode: 'card', grade: 'easy' }], now)
+    expect(scheduleOf(word)).toMatchObject({ status: 'known', intervalDays: 21 })
+    recordReviews(userId, [{ vocabId: word, mode: 'match', grade: 'again' }], now + DAY)
+    expect(scheduleOf(word)).toMatchObject({
+      status: 'learning',
+      intervalDays: 0,
+      dueAt: new Date(now + DAY + 10 * 60_000),
+    })
+  })
+
+  it('dates offline reviews when they happened, never in the future', () => {
+    const word = addWord(other.id, 'obligator')
+    recordReviews(
+      userId,
+      [
+        { vocabId: word, mode: 'card', grade: 'good', at: now - DAY },
+        { vocabId: word, mode: 'card', grade: 'good', at: now + 9 * DAY },
+      ],
+      now
+    )
+    expect(scheduleOf(word)).toMatchObject({ intervalDays: 3, dueAt: new Date(now + 3 * DAY) })
+    const attempts = db
+      .select({ createdAt: schema.quizAttempt.createdAt })
+      .from(schema.quizAttempt)
+      .where(eq(schema.quizAttempt.vocabId, word))
+      .all()
+    expect(attempts.map((a) => a.createdAt.getTime())).toEqual([now - DAY, now])
+  })
+
+  it('moves the schedule when a status is set by hand', () => {
+    const word = addWord(other.id, 'steel')
+    setVocabStatus(userId, [word], 'known')
+    expect(scheduleOf(word)).toMatchObject({ status: 'known', intervalDays: 21 })
+    updateVocab(userId, word, { status: 'learning' })
+    expect(scheduleOf(word)).toMatchObject({ status: 'learning', intervalDays: 1 })
+    updateVocab(userId, word, { status: 'new' })
+    expect(scheduleOf(word)).toEqual({ status: 'new', intervalDays: 0, dueAt: null })
   })
 })

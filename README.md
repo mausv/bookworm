@@ -12,7 +12,7 @@ Self-hosted hub for reading highlights. Import from the Kindle app and Kindle de
 - Books → chapters → highlights. Chapters come from the export when it has them (Kindle notebook HTML does).
 - Vocab highlights get a vocab entry (term, definition, part of speech, example, status new/learning/known). A note on a vocab highlight becomes its definition.
 - Color → type mapping is per source and per user (Settings → Colors).
-- Review: flashcards and a quiz (multiple choice or typed, scoped to all books, a book or a chapter). Three correct answers in a row mark a word known.
+- Review: flashcards, a quiz (multiple choice or typed) and a match game, scoped to all books, a book or a chapter. Words are scheduled with spaced repetition: a right answer when a word is due pushes it out (1, 3, 8, 20, 50 days…), a miss brings it back in ten minutes, and a word counts as known once its interval reaches three weeks. "Due today" holds the words whose time has come plus up to 20 new ones a day; History shows the streak, a two-week forecast and progress per book.
 - Exports: Obsidian Markdown per book, Anki TSV, full JSON dump.
 - Each account has its own private library. Sign-up needs `INVITE_CODE`.
 - Missing definitions are looked up in Wiktionary (English and Spanish, free, no key) after each import or with "Look up in Wiktionary"; Spanish entries also give an English translation. Vocab entries carry an English↔Spanish translation and quotes an explanation, which your Claude fills over MCP (`add_definitions`, `set_translations`, `add_explanations`) or you type. Each book shows what's missing and copies a ready-made prompt for Claude. Every word has Google links for its meaning and example sentences.

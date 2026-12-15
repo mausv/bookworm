@@ -6,6 +6,7 @@ import type { studySummary } from '@/lib/history'
 import type { BookImportResult } from '@/lib/import'
 import type { listLore } from '@/lib/lore'
 import type { listConnectedClients } from '@/lib/oauth'
+import type { dueCounts, dueQueue } from '@/lib/queue'
 import type { buildMatch } from '@/lib/quiz'
 import type { getVocab, listVocab } from '@/lib/vocab'
 import type { Source, VocabStatus } from '@/shared/types'
@@ -20,6 +21,8 @@ type Json<T> = T extends Date
 
 export type Book = Json<ReturnType<typeof listBooks>[number]>
 export type StudySummary = Json<ReturnType<typeof studySummary>>
+export type DueCounts = Json<ReturnType<typeof dueCounts>>
+export type DueQueue = Json<ReturnType<typeof dueQueue>>
 export type MatchCard = Json<ReturnType<typeof buildMatch>[number]>
 export type BookDetail = Json<NonNullable<ReturnType<typeof getBook>>>
 export type Chapter = BookDetail['chapters'][number]
