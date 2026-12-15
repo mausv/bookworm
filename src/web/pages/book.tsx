@@ -243,7 +243,7 @@ function TabContent({
   tag?: string
   missingOnly: boolean
 }) {
-  if (entries) return <LoreEntries bookId={book.id} />
+  if (entries) return <LoreEntries book={book} />
   const grouped = !chapter && book.chapters.length > 0
   if (tab === 'vocab') {
     return (

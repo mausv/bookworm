@@ -1,7 +1,7 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download, EllipsisVertical, Pencil, Trash2 } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
@@ -17,7 +17,7 @@ import { NativeSelect } from '@/components/ui/native-select'
 import { api } from '@/web/lib/api'
 import { asLocale, type Locale, LOCALES, type Translate, useLocale, useT } from '@/web/lib/i18n'
 import { invalidateReading } from '@/web/lib/queries'
-import type { BookDetail } from '@/web/lib/types'
+import type { BookDetail, Series } from '@/web/lib/types'
 import { ConfirmDialog } from './confirm-dialog'
 
 export function BookHeader({ book }: { book: BookDetail }) {
@@ -43,6 +43,14 @@ export function BookHeader({ book }: { book: BookDetail }) {
   return (
     <header className="flex items-start gap-3">
       <div className="min-w-0 flex-1 space-y-1">
+        {book.seriesId && (
+          <Link
+            to={`/series/${book.seriesId}`}
+            className="text-sm text-muted-foreground underline-offset-4 hover:underline"
+          >
+            {seriesLabel(book, t)}
+          </Link>
+        )}
         <h1 className="text-3xl leading-tight text-balance sm:text-4xl">{book.title}</h1>
         <p className="text-lg text-muted-foreground">
           {book.author && <span className="italic">{book.author}</span>}
@@ -95,6 +103,18 @@ export function BookHeader({ book }: { book: BookDetail }) {
   )
 }
 
+export function seriesLabel(
+  book: { series: string | null; seriesPosition: number | null },
+  t: Translate
+) {
+  return [
+    book.series,
+    book.seriesPosition !== null && t('series.number', { n: book.seriesPosition }),
+  ]
+    .filter(Boolean)
+    .join(', ')
+}
+
 export function languageName(code: string, locale: Locale, t: Translate) {
   const known = asLocale(code)
   if (known) return t(`language.${known}`)
@@ -140,12 +160,24 @@ function BookDetailsForm({ book, onDone }: { book: BookDetail; onDone: () => voi
   const [title, setTitle] = useState(book.title)
   const [author, setAuthor] = useState(book.author ?? '')
   const [language, setLanguage] = useState(book.language)
+  const [series, setSeries] = useState(book.series ?? '')
+  const [position, setPosition] = useState(book.seriesPosition?.toString() ?? '')
+  const allSeries = useQuery({
+    queryKey: ['series'],
+    queryFn: () => api<{ series: Series[] }>('/series'),
+  })
 
   const save = useMutation({
     mutationFn: () =>
       api(`/books/${book.id}`, {
         method: 'PATCH',
-        json: { title: title.trim(), author: author.trim() || null, language },
+        json: {
+          title: title.trim(),
+          author: author.trim() || null,
+          language,
+          series: series.trim() || null,
+          seriesPosition: series.trim() && position ? Number(position) : null,
+        },
       }),
     onSuccess: async () => {
       await invalidateReading(queryClient)
@@ -179,6 +211,37 @@ function BookDetailsForm({ book, onDone }: { book: BookDetail; onDone: () => voi
         <div className="space-y-1.5">
           <Label htmlFor="book-language">{t('book.language')}</Label>
           <LanguageSelect id="book-language" value={language} onChange={setLanguage} />
+        </div>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
+        <div className="space-y-1.5">
+          <Label htmlFor="book-series">{t('book.series')}</Label>
+          <Input
+            id="book-series"
+            list="book-series-names"
+            placeholder={t('book.seriesPlaceholder')}
+            value={series}
+            onChange={(e) => setSeries(e.target.value)}
+          />
+          <datalist id="book-series-names">
+            {allSeries.data?.series.map((s) => (
+              <option key={s.id} value={s.name} />
+            ))}
+          </datalist>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="book-series-position">{t('book.seriesPosition')}</Label>
+          <Input
+            id="book-series-position"
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={999}
+            step={1}
+            value={position}
+            disabled={!series.trim()}
+            onChange={(e) => setPosition(e.target.value)}
+          />
         </div>
       </div>
       <div className="flex justify-end gap-2">

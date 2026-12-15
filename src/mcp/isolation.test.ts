@@ -9,6 +9,7 @@ const { db, schema, insertUser, insertBook, insertHighlight } = await setupTestD
 const { jsonDump } = await import('@/lib/export')
 const { importContent } = await import('@/lib/import')
 const { upsertLore } = await import('@/lib/lore')
+const { setSeries } = await import('@/lib/series')
 const { createMcpServer } = await import('./server')
 
 const victim = insertUser().id
@@ -27,6 +28,7 @@ db.update(schema.vocabEntry)
   .where(eq(schema.vocabEntry.id, vocab.id))
   .run()
 upsertLore(victim, { bookId: book.id, name: 'Kelsier', kind: 'character', body: 'The Survivor.' })
+const seriesId = setSeries(victim, 'Secret Saga', [book.id]).seriesId
 
 const own = insertBook(attacker, { title: 'Mine' })
 const ownHighlight = insertHighlight(own.id, { text: 'my own line', type: 'quote' })
@@ -62,6 +64,7 @@ describe('MCP tools called with another user’s ids', () => {
     ['get_vocab', { book_id: book.id }],
     ['get_vocab', { chapter_id: chapter.id }],
     ['get_lore', { book_id: book.id }],
+    ['get_lore', { book_id: book.id, up_to_chapter_id: chapter.id }],
     ['get_recent', { since: '2000-01-01T00:00:00Z' }],
   ])('%s %o returns nothing of theirs', async (name, args) => {
     const { isError, text } = await call(name, args)
@@ -71,6 +74,7 @@ describe('MCP tools called with another user’s ids', () => {
 
   it.each([
     ['get_book', { book_id: book.id }],
+    ['get_lore', { series_id: seriesId }],
     ['export_book_markdown', { book_id: book.id }],
     ['add_highlight', { book_id: book.id, text: 'planted', type: 'quote' }],
     ['add_note', { highlight_id: highlight.id, note: 'hijacked' }],
@@ -100,6 +104,8 @@ describe('MCP tools called with another user’s ids', () => {
     ['classify_highlight', { highlight_ids: [highlight.id], type: 'quote' }, '"updated":0'],
     ['add_tags', { highlight_ids: [highlight.id], tags: ['x'] }, '"tagged":0'],
     ['set_vocab_status', { vocab_ids: [vocab.id], status: 'known' }, '"updated":0'],
+    ['set_series', { series: 'Hijacked', book_ids: [book.id] }, '"updated":0'],
+    ['set_series', { series: null, book_ids: [book.id] }, '"updated":0'],
   ])('%s changes nothing', async (name, args, expected) => {
     const { text } = await call(name, args)
     expect(text).toContain(expected)

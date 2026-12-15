@@ -4,10 +4,11 @@ import type { listColorMappings } from '@/lib/colors'
 import type { getHighlight } from '@/lib/highlights'
 import type { studySummary } from '@/lib/history'
 import type { BookImportResult } from '@/lib/import'
-import type { listLore } from '@/lib/lore'
+import type { listLore, seriesLore } from '@/lib/lore'
 import type { listConnectedClients } from '@/lib/oauth'
 import type { dueCounts, dueQueue } from '@/lib/queue'
 import type { buildMatch } from '@/lib/quiz'
+import type { getSeries, listSeries } from '@/lib/series'
 import type { getVocab, listVocab } from '@/lib/vocab'
 import type { Source, VocabStatus } from '@/shared/types'
 
@@ -31,6 +32,9 @@ export type Highlight = Json<NonNullable<ReturnType<typeof getHighlight>>>
 export type Vocab = Json<ReturnType<typeof listVocab>['items'][number]>
 export type VocabDetail = Json<NonNullable<ReturnType<typeof getVocab>>>
 export type Lore = Json<ReturnType<typeof listLore>[number]>
+export type Series = Json<ReturnType<typeof listSeries>[number]>
+export type SeriesDetail = Json<NonNullable<ReturnType<typeof getSeries>>>
+export type SeriesLore = Json<NonNullable<ReturnType<typeof seriesLore>>[number]>
 export type ColorMapping = Json<ReturnType<typeof listColorMappings>[number]>
 export type ApiKey = Json<ReturnType<typeof listApiKeys>[number]>
 export type Connection = Json<ReturnType<typeof listConnectedClients>[number]>

@@ -317,6 +317,67 @@ describe('write tools', () => {
   })
 })
 
+describe('series', () => {
+  const seriesReply = z.object({ updated: z.number(), seriesId: z.string().nullable() })
+  const entries = z.object({ entries: z.array(z.looseObject({ name: z.string() })) })
+
+  it('groups books and reads lore across the series up to a chapter', async () => {
+    const { seriesId } = await callTool(
+      'set_series',
+      { series: 'Mistborn', book_ids: [bookId] },
+      seriesReply
+    )
+    const book = await callTool(
+      'get_book',
+      { book_id: bookId },
+      z.looseObject({
+        series: z.string(),
+        seriesPosition: z.number(),
+        readUpTo: z.object({ id: z.string(), title: z.string() }),
+        chapters: z.array(named),
+      })
+    )
+    expect(book).toMatchObject({ series: 'Mistborn', seriesPosition: 1 })
+    expect(book.readUpTo.title).toBe('Chapter 9')
+
+    const whole = await callTool('get_lore', { series_id: seriesId }, entries)
+    expect(whole.entries.find((e) => e.name === 'Kelsier')).toMatchObject({
+      kind: 'character',
+      parts: [{ book: 'Mistborn', body: 'The Survivor.' }],
+    })
+    const early = await callTool(
+      'get_lore',
+      { series_id: seriesId, up_to_book_id: bookId, up_to_chapter_id: book.chapters[0].id },
+      entries
+    )
+    const kelsier = early.entries.find((e) => e.name === 'Kelsier')
+    expect(kelsier).toMatchObject({ parts: [{ book: 'Mistborn', notesHidden: true }] })
+    expect(JSON.stringify(kelsier)).not.toContain('The Survivor')
+    expect(early.entries.map((e) => e.name)).not.toContain('Preservation')
+  })
+
+  it('needs a book or a series, and a book for a chapter cutoff in a series', async () => {
+    const none = await client.callTool({ name: 'get_lore', arguments: {} })
+    expect(none.isError).toBe(true)
+    const noBook = await client.callTool({
+      name: 'get_lore',
+      arguments: { series_id: 'x', up_to_chapter_id: 'y' },
+    })
+    expect(noBook.isError).toBe(true)
+  })
+
+  it('takes books out of a series', async () => {
+    const result = await callTool('set_series', { series: null, book_ids: [bookId] }, seriesReply)
+    expect(result).toEqual({ updated: 1, seriesId: null })
+    const { books: after } = await callTool(
+      'list_books',
+      {},
+      z.object({ books: z.array(z.looseObject({ id: z.string() })) })
+    )
+    expect(after[0]).not.toHaveProperty('series')
+  })
+})
+
 describe('add_highlight', () => {
   it('adds a word by hand and joins the existing vocab entry when repeated', async () => {
     const added = await callTool(

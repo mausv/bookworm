@@ -11,6 +11,7 @@ import { ConsentPage } from './pages/consent'
 import { LibraryPage } from './pages/library'
 import { LoginPage } from './pages/login'
 import { ReviewPage } from './pages/review'
+import { SeriesPage } from './pages/series'
 import { SettingsPage } from './pages/settings'
 import { SignupPage } from './pages/signup'
 import { TriagePage } from './pages/triage'
@@ -41,6 +42,7 @@ const router = createBrowserRouter([
         children: [
           { index: true, element: <LibraryPage /> },
           { path: '/books/:id', element: <BookPage /> },
+          { path: '/series/:id', element: <SeriesPage /> },
           { path: '/triage', element: <TriagePage /> },
           { path: '/review', element: <ReviewPage /> },
           { path: '/settings', element: <SettingsPage /> },

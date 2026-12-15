@@ -13,6 +13,7 @@ Self-hosted hub for reading highlights. Import from the Kindle app and Kindle de
 - Vocab highlights get a vocab entry (term, definition, part of speech, example, status new/learning/known). A note on a vocab highlight becomes its definition.
 - Color → type mapping is per source and per user (Settings → Colors).
 - Review: flashcards, a quiz (multiple choice or typed) and a match game, scoped to all books, a book or a chapter. Words are scheduled with spaced repetition: a right answer when a word is due pushes it out (1, 3, 8, 20, 50 days…), a miss brings it back in ten minutes, and a word counts as known once its interval reaches three weeks. "Due today" holds the words whose time has come plus up to 20 new ones a day; History shows the streak, a two-week forecast and progress per book.
+- Lore: each book has a wiki of entries (character, place, faction, event…) linked to the highlights they come from. Group books into a series (edit a book's details) to read their wikis as one, with entries of the same name merged in reading order. "Read up to" a chapter hides what comes later: later highlights and entries first met after it disappear, and notes that may reach past that point stay hidden until you ask for them.
 - Exports: Obsidian Markdown per book, Anki TSV, full JSON dump.
 - Each account has its own private library. Sign-up needs `INVITE_CODE`.
 - Missing definitions are looked up in Wiktionary (English and Spanish, free, no key) after each import or with "Look up in Wiktionary"; Spanish entries also give an English translation. Vocab entries carry an English↔Spanish translation and quotes an explanation, which your Claude fills over MCP (`add_definitions`, `set_translations`, `add_explanations`) or you type. Each book shows what's missing and copies a ready-made prompt for Claude. Every word has Google links for its meaning and example sentences.
@@ -51,10 +52,10 @@ Settings lists connected apps; revoking one cuts off its tokens immediately.
 Tools (list tools return `{ items, nextCursor }`):
 
 - Read: `list_books`, `get_book`, `search_highlights`, `get_vocab`, `get_lore`, `get_recent`
-- Write: `add_highlight`, `add_definitions`, `set_translations`, `add_explanations`, `classify_highlight`, `add_note`, `upsert_lore_entry`, `add_tags`, `set_vocab_status`
+- Write: `add_highlight`, `add_definitions`, `set_translations`, `add_explanations`, `classify_highlight`, `add_note`, `upsert_lore_entry`, `set_series`, `add_tags`, `set_vocab_status`
 - Export: `export_book_markdown`
 
-Try: "Define every vocab word in chapter 8 of Mistborn that's missing a definition" or "Build lore entries for the main characters from my blue highlights".
+Try: "Define every vocab word in chapter 8 of Mistborn that's missing a definition" "Build lore entries for the main characters from my blue highlights" or "Who is Kelsier? No spoilers, I'm on chapter 9" (`get_lore` takes a book or a series and an `up_to_chapter_id`; `get_book` reports the last chapter you highlighted).
 
 ## Development
 

@@ -118,6 +118,9 @@ export const es: Messages = {
   'book.title': 'Título',
   'book.author': 'Autor',
   'book.language': 'Idioma',
+  'book.series': 'Serie',
+  'book.seriesPlaceholder': 'Vacío si el libro no es parte de una serie',
+  'book.seriesPosition': 'Número en la serie',
   'book.editDetails': 'Editar detalles',
   'book.moreActions': 'Más acciones',
   'book.exportMarkdown': 'Markdown para Obsidian',
@@ -223,6 +226,23 @@ export const es: Messages = {
   'lore.deleteDescription':
     'Se eliminan la ficha y sus notas. Los subrayados vinculados se conservan.',
   'lore.deleteEntry': 'Eliminar ficha',
+  'lore.readUpTo': 'Leído hasta',
+  'lore.everything': 'Todo',
+  'lore.wholeBook': 'Todo {title}',
+  'lore.notesHidden': 'Notas ocultas: pueden ir más allá de este punto.',
+  'lore.showNotes': 'Mostrar de todos modos',
+  'lore.nothingYet': 'Nada en la wiki hasta este punto.',
+
+  'series.number': 'libro {n}',
+  'series.books': 'Libros',
+  'series.wiki': 'Wiki de la serie',
+  'series.empty':
+    'Aún no hay fichas en esta serie. Agrégalas en la pestaña Lore de cada libro, o pídele a Claude que las arme con tus subrayados de lore.',
+  'series.name': 'Nombre de la serie',
+  'series.rename': 'Renombrar serie',
+  'series.ungroup': 'Deshacer serie',
+  'series.ungroupTitle': '¿Deshacer {name}?',
+  'series.ungroupDescription': 'Los libros y su lore se quedan. Solo dejan de ser una serie.',
 
   'triage.movedBack': 'Regresó a sin clasificar',
   'triage.onlySkipped': 'Solo quedan subrayados saltados.',

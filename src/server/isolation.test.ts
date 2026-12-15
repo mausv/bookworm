@@ -8,6 +8,7 @@ const { createApiKey } = await import('@/lib/api-keys')
 const { jsonDump } = await import('@/lib/export')
 const { importContent } = await import('@/lib/import')
 const { upsertLore } = await import('@/lib/lore')
+const { setSeries } = await import('@/lib/series')
 const { createApp } = await import('./app')
 
 const app = createApp()
@@ -38,6 +39,7 @@ const lore = upsertLore(victim, {
 })
 if (!('lore' in lore) || !lore.lore) throw new Error('lore setup failed')
 const loreId = lore.lore.id
+const seriesId = setSeries(victim, 'Secret Saga', [book.id]).seriesId
 
 const own = insertBook(attacker, { title: 'Mine' })
 const ownHighlight = insertHighlight(own.id, { text: 'my own line', type: 'quote' })
@@ -70,19 +72,30 @@ afterAll(() => {
 })
 
 describe('reading another user’s library', () => {
-  const SECRETS = [book.title, highlight.text, 'a secret meaning', 'The Survivor', chapter.title]
+  const SECRETS = [
+    book.title,
+    highlight.text,
+    'a secret meaning',
+    'The Survivor',
+    chapter.title,
+    'Secret Saga',
+  ]
 
   it.each([
     `/books/${book.id}`,
     `/highlights/${highlight.id}`,
     `/vocab/${vocab.id}`,
     `/export/books/${book.id}/markdown`,
+    `/series/${seriesId}`,
+    `/series/${seriesId}/lore`,
   ])('404s on %s', async (path) => {
     expect((await call(path)).status).toBe(404)
   })
 
   it.each([
     '/books',
+    '/series',
+    `/books/${book.id}/lore?upTo=${chapter.id}`,
     `/books/${book.id}/tags`,
     `/books/${book.id}/lore`,
     `/highlights?bookId=${book.id}`,
@@ -114,6 +127,9 @@ describe('reading another user’s library', () => {
 describe('changing another user’s library', () => {
   it.each([
     ['PATCH', `/books/${book.id}`, { title: 'Hijacked' }],
+    ['PATCH', `/books/${book.id}`, { series: 'Hijacked', seriesPosition: 9 }],
+    ['PATCH', `/series/${seriesId}`, { name: 'Hijacked' }],
+    ['DELETE', `/series/${seriesId}`, undefined],
     ['DELETE', `/books/${book.id}`, undefined],
     ['PATCH', `/highlights/${highlight.id}`, { note: 'hijacked', tags: ['x'] }],
     ['DELETE', `/highlights/${highlight.id}`, undefined],
@@ -159,6 +175,15 @@ describe('changing another user’s library', () => {
     })
     const { lore: created } = await res.json()
     expect(created.highlights.map((h: { id: string }) => h.id)).toEqual([ownHighlight.id])
+  })
+
+  it('keeps series separate even when they share a name', async () => {
+    const res = await call(`/books/${own.id}`, 'PATCH', { series: 'Secret Saga' })
+    const { book: mine } = await res.json()
+    expect(mine.series).toBe('Secret Saga')
+    expect(mine.seriesId).not.toBe(seriesId)
+    const { lore: shared } = await (await call(`/series/${mine.seriesId}/lore`)).json()
+    expect(JSON.stringify(shared)).not.toContain('The Survivor')
   })
 
   it('does not file the caller’s highlight under a foreign chapter', async () => {

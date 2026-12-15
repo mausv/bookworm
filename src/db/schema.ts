@@ -303,6 +303,19 @@ export const apiKey = sqliteTable(
   (table) => [index('api_key_user_idx').on(table.userId)]
 )
 
+export const series = sqliteTable(
+  'series',
+  {
+    id: id(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [uniqueIndex('series_user_name_uidx').on(table.userId, table.name)]
+)
+
 export const book = sqliteTable(
   'book',
   {
@@ -314,6 +327,8 @@ export const book = sqliteTable(
     author: text('author'),
     matchKey: text('match_key').notNull(),
     language: text('language').default('en').notNull(),
+    seriesId: text('series_id').references(() => series.id, { onDelete: 'set null' }),
+    seriesPosition: integer('series_position'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -548,8 +563,14 @@ export const apiKeyRelations = relations(apiKey, ({ one }) => ({
   user: one(user, { fields: [apiKey.userId], references: [user.id] }),
 }))
 
+export const seriesRelations = relations(series, ({ one, many }) => ({
+  user: one(user, { fields: [series.userId], references: [user.id] }),
+  books: many(book),
+}))
+
 export const bookRelations = relations(book, ({ one, many }) => ({
   user: one(user, { fields: [book.userId], references: [user.id] }),
+  series: one(series, { fields: [book.seriesId], references: [series.id] }),
   chapters: many(chapter),
   highlights: many(highlight),
   loreEntries: many(loreEntry),

@@ -19,14 +19,19 @@ export const tags = z.array(z.string().trim().min(1).max(50)).max(50)
 
 const bookLanguage = z.string().trim().min(2).max(20)
 const optionalText = z.string().trim().max(5000).nullable()
+export const seriesName = z.string().trim().min(1).max(200)
 
 export const bookUpdateSchema = z
   .object({
     title: z.string().trim().min(1).max(500),
     author: z.string().trim().max(500).nullable(),
     language: bookLanguage,
+    series: seriesName.nullable(),
+    seriesPosition: z.number().int().min(0).max(999).nullable(),
   })
   .partial()
+
+export const seriesUpdateSchema = z.object({ name: seriesName })
 
 export const highlightUpdateSchema = z
   .object({

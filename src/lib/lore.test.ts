@@ -43,21 +43,21 @@ describe('upsertLore', () => {
 describe('listLore', () => {
   it('filters by kind', () => {
     upsertLore(userId, { bookId: book.id, name: 'Luthadel', kind: 'place' })
-    expect(listLore(userId, book.id, 'place').map((e) => e.name)).toEqual(['Luthadel'])
+    expect(listLore(userId, book.id, { kind: 'place' }).map((e) => e.name)).toEqual(['Luthadel'])
     expect(listLore(userId, book.id).map((e) => e.name)).toEqual(['Kelsier', 'Luthadel'])
   })
 })
 
 describe('updateLore, unlink and delete', () => {
   it('edits, unlinks and deletes', () => {
-    const [kelsier] = listLore(userId, book.id, 'character')
+    const [kelsier] = listLore(userId, book.id, { kind: 'character' })
     expect(updateLore(userId, kelsier.id, { body: 'The Survivor.' }).lore?.body).toBe(
       'The Survivor.'
     )
     unlinkLoreHighlight(userId, kelsier.id, first.id)
-    expect(listLore(userId, book.id, 'character')[0].highlights.map((h) => h.id)).toEqual([
-      second.id,
-    ])
+    expect(listLore(userId, book.id, { kind: 'character' })[0].highlights.map((h) => h.id)).toEqual(
+      [second.id]
+    )
     expect(deleteLore(userId, kelsier.id)).toEqual({})
     expect(deleteLore(userId, kelsier.id)).toEqual({ error: 'Lore entry not found' })
   })

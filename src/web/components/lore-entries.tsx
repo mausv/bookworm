@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, Trash2, X } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { toast } from 'sonner'
@@ -11,7 +11,8 @@ import { LORE_KINDS, type LoreKind } from '@/shared/types'
 import { api } from '@/web/lib/api'
 import { locationLabel } from '@/web/lib/highlights'
 import { useT } from '@/web/lib/i18n'
-import type { Lore } from '@/web/lib/types'
+import { useReadUpTo } from '@/web/lib/read-up-to'
+import type { BookDetail, Lore } from '@/web/lib/types'
 import { ConfirmDialog } from './confirm-dialog'
 
 function useInvalidateLore(bookId: string) {
@@ -23,11 +24,14 @@ function useInvalidateLore(bookId: string) {
     ])
 }
 
-export function LoreEntries({ bookId }: { bookId: string }) {
+export function LoreEntries({ book }: { book: BookDetail }) {
   const t = useT()
+  const [stored, setUpTo] = useReadUpTo(book.id)
+  const upTo = book.chapters.some((c) => c.id === stored) ? stored : ''
   const query = useQuery({
-    queryKey: ['lore', bookId],
-    queryFn: () => api<{ lore: Lore[] }>(`/books/${bookId}/lore`),
+    queryKey: ['lore', book.id, upTo],
+    queryFn: () => api<{ lore: Lore[] }>(`/books/${book.id}/lore${upTo ? `?upTo=${upTo}` : ''}`),
+    placeholderData: keepPreviousData,
   })
   const [creating, setCreating] = useState(false)
 
@@ -39,14 +43,36 @@ export function LoreEntries({ bookId }: { bookId: string }) {
   return (
     <div className="space-y-10">
       {creating ? (
-        <NewLoreForm bookId={bookId} onDone={() => setCreating(false)} />
+        <NewLoreForm bookId={book.id} onDone={() => setCreating(false)} />
       ) : (
-        <Button variant="outline" onClick={() => setCreating(true)}>
-          <Plus />
-          {t('lore.newEntry')}
-        </Button>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <Button variant="outline" onClick={() => setCreating(true)}>
+            <Plus />
+            {t('lore.newEntry')}
+          </Button>
+          {book.chapters.length > 0 && (
+            <div className="w-full space-y-1.5 sm:w-64">
+              <Label htmlFor="lore-up-to">{t('lore.readUpTo')}</Label>
+              <NativeSelect
+                id="lore-up-to"
+                className="w-full"
+                value={upTo}
+                onChange={(e) => setUpTo(e.target.value)}
+              >
+                <option value="">{t('lore.everything')}</option>
+                {book.chapters.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.title}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+          )}
+        </div>
       )}
-      {!entries.length && !creating && <p className="text-muted-foreground">{t('lore.empty')}</p>}
+      {!entries.length && !creating && (
+        <p className="text-muted-foreground">{t(upTo ? 'lore.nothingYet' : 'lore.empty')}</p>
+      )}
       {LORE_KINDS.map((kind) => {
         const ofKind = entries.filter((e) => e.kind === kind)
         if (!ofKind.length) return null
@@ -142,6 +168,7 @@ function LoreEntry({ entry }: { entry: Lore }) {
   const t = useT()
   const invalidate = useInvalidateLore(entry.bookId)
   const [body, setBody] = useState(entry.body)
+  const [revealed, setRevealed] = useState(false)
   const [confirming, setConfirming] = useState(false)
 
   const save = useMutation({
@@ -182,39 +209,36 @@ function LoreEntry({ entry }: { entry: Lore }) {
           <Trash2 />
         </Button>
       </div>
-      <div className="space-y-2">
-        <Label htmlFor={`lore-${entry.id}`} className="sr-only">
-          {t('lore.notesOn', { name: entry.name })}
-        </Label>
-        <Textarea
-          id={`lore-${entry.id}`}
-          value={body}
-          onChange={(e) => setBody(e.target.value)}
-          placeholder={t('lore.bodyPlaceholder')}
-        />
-        {body !== entry.body && (
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setBody(entry.body)}>
-              {t('common.revert')}
-            </Button>
-            <Button disabled={save.isPending} onClick={() => save.mutate()}>
-              {save.isPending ? t('common.saving') : t('common.save')}
-            </Button>
-          </div>
-        )}
-      </div>
+      {entry.spoiler && entry.body && !revealed ? (
+        <HiddenNotes onShow={() => setRevealed(true)} />
+      ) : (
+        <div className="space-y-2">
+          <Label htmlFor={`lore-${entry.id}`} className="sr-only">
+            {t('lore.notesOn', { name: entry.name })}
+          </Label>
+          <Textarea
+            id={`lore-${entry.id}`}
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            placeholder={t('lore.bodyPlaceholder')}
+          />
+          {body !== entry.body && (
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setBody(entry.body)}>
+                {t('common.revert')}
+              </Button>
+              <Button disabled={save.isPending} onClick={() => save.mutate()}>
+                {save.isPending ? t('common.saving') : t('common.save')}
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
       {entry.highlights.length > 0 && (
         <ul className="space-y-3">
           {entry.highlights.map((h) => (
             <li key={h.id} className="flex gap-2 border-l-[3px] border-lore pl-3">
-              <div className="min-w-0 flex-1">
-                <p className="font-serif text-base/relaxed">{h.text}</p>
-                <p className="text-sm text-muted-foreground">
-                  {[h.chapter, locationLabel({ locStart: h.locStart, page: null }, t)]
-                    .filter(Boolean)
-                    .join(', ')}
-                </p>
-              </div>
+              <LoreQuote highlight={h} />
               <Button
                 variant="ghost"
                 size="icon-sm"
@@ -238,5 +262,31 @@ function LoreEntry({ entry }: { entry: Lore }) {
         onConfirm={() => remove.mutate()}
       />
     </article>
+  )
+}
+
+export function HiddenNotes({ onShow }: { onShow: () => void }) {
+  const t = useT()
+  return (
+    <p className="text-muted-foreground">
+      {t('lore.notesHidden')}{' '}
+      <button type="button" className="text-primary underline underline-offset-4" onClick={onShow}>
+        {t('lore.showNotes')}
+      </button>
+    </p>
+  )
+}
+
+export function LoreQuote({ highlight: h }: { highlight: Lore['highlights'][number] }) {
+  const t = useT()
+  return (
+    <div className="min-w-0 flex-1">
+      <p className="font-serif text-base/relaxed">{h.text}</p>
+      <p className="text-sm text-muted-foreground">
+        {[h.chapter, locationLabel({ locStart: h.locStart, page: null }, t)]
+          .filter(Boolean)
+          .join(', ')}
+      </p>
+    </div>
   )
 }

@@ -1,7 +1,8 @@
 import { and, asc, eq, sql } from 'drizzle-orm'
 import { db } from '@/db'
-import { book, chapter, highlight, loreEntry } from '@/db/schema'
+import { book, chapter, highlight, loreEntry, series } from '@/db/schema'
 import { HIGHLIGHT_TYPES, type HighlightType } from '@/shared/types'
+import { setBookSeries } from './series'
 
 export type TypeCounts = Record<HighlightType, number>
 
@@ -40,11 +41,13 @@ function selectWithMissing() {
   return db
     .select({
       book,
+      series: series.name,
       definitions: missingDefinitions,
       synonyms: missingSynonyms,
       explanations: missingExplanations,
     })
     .from(book)
+    .leftJoin(series, eq(series.id, book.seriesId))
 }
 
 function owned(userId: string, id: string) {
@@ -62,8 +65,9 @@ export function listBooks(userId: string) {
       .groupBy(highlight.bookId, highlight.type)
       .all()
   )
-  return books.map(({ book: b, ...missing }) => ({
+  return books.map(({ book: b, series: seriesName, ...missing }) => ({
     ...b,
+    series: seriesName,
     counts: counts.get(b.id) ?? emptyCounts(),
     missing,
   }))
@@ -72,7 +76,7 @@ export function listBooks(userId: string) {
 export function getBook(userId: string, id: string) {
   const row = selectWithMissing().where(owned(userId, id)).get()
   if (!row) return undefined
-  const { book: found, ...missing } = row
+  const { book: found, series: seriesName, ...missing } = row
   const counts = countsBy(
     db
       .select({ key: highlight.chapterId, type: highlight.type, count: sql<number>`count(*)` })
@@ -97,6 +101,7 @@ export function getBook(userId: string, id: string) {
     .get()
   return {
     ...found,
+    series: seriesName,
     counts: total,
     missing,
     loreEntries: lore?.count ?? 0,
@@ -105,11 +110,27 @@ export function getBook(userId: string, id: string) {
   }
 }
 
-export type BookUpdate = Partial<Pick<typeof book.$inferInsert, 'title' | 'author' | 'language'>>
+export interface BookUpdate {
+  title?: string
+  author?: string | null
+  language?: string
+  series?: string | null
+  seriesPosition?: number | null
+}
 
-export function updateBook(userId: string, id: string, values: BookUpdate) {
-  const { changes } = db.update(book).set(values).where(owned(userId, id)).run()
-  return changes ? { book: getBook(userId, id) } : { error: 'Book not found' }
+export function updateBook(
+  userId: string,
+  id: string,
+  { series: seriesName, seriesPosition, ...values }: BookUpdate
+) {
+  if (!db.select({ id: book.id }).from(book).where(owned(userId, id)).get()) {
+    return { error: 'Book not found' }
+  }
+  if (Object.keys(values).length) db.update(book).set(values).where(owned(userId, id)).run()
+  if (seriesName !== undefined || seriesPosition !== undefined) {
+    setBookSeries(userId, id, { series: seriesName, seriesPosition })
+  }
+  return { book: getBook(userId, id) }
 }
 
 export function deleteBook(userId: string, id: string) {

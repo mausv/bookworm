@@ -5,6 +5,7 @@ import { Link, useOutletContext } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { AddHighlightDialog } from '@/web/components/add-highlight-dialog'
 import type { ShellContext } from '@/web/components/app-shell'
+import { seriesLabel } from '@/web/components/book-header'
 import { LibraryMissing, missingTotal } from '@/web/components/library-missing'
 import { TypeCounts, TypeSpine } from '@/web/components/type-counts'
 import { api } from '@/web/lib/api'
@@ -58,6 +59,9 @@ export function LibraryPage() {
                   {book.title}
                 </p>
                 {book.author && <p className="text-muted-foreground italic">{book.author}</p>}
+                {book.series && (
+                  <p className="text-sm text-muted-foreground">{seriesLabel(book, t)}</p>
+                )}
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1">
                   <TypeCounts counts={book.counts} />
                   {missingTotal(book) > 0 && (

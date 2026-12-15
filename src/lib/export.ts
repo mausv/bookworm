@@ -8,6 +8,7 @@ import {
   highlightTag,
   loreEntry,
   loreHighlight,
+  series,
   vocabEntry,
 } from '@/db/schema'
 import { LORE_KINDS } from '@/shared/types'
@@ -210,6 +211,12 @@ export function jsonDump(userId: string) {
     format: 'bookworm',
     version: 1,
     exportedAt: new Date().toISOString(),
+    series: db
+      .select({ id: series.id, name: series.name })
+      .from(series)
+      .where(eq(series.userId, userId))
+      .orderBy(asc(series.name))
+      .all(),
     books: books.map(({ userId, ...b }) => b),
     chapters: db
       .select()

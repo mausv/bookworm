@@ -129,6 +129,45 @@ describe('lore', () => {
   })
 })
 
+describe('series', () => {
+  it('puts books in a series and reads its lore up to a chapter', async () => {
+    const { books } = await (await call('/api/books')).json()
+    const mistborn = books.find((b: { title: string }) => b.title === 'Mistborn')
+    const patched = await json('PATCH', `/api/books/${mistborn.id}`, {
+      series: 'Mistborn',
+      seriesPosition: 1,
+    })
+    const { book } = await patched.json()
+    expect(book).toMatchObject({ series: 'Mistborn', seriesPosition: 1 })
+    const { series } = await (await call('/api/series')).json()
+    expect(series).toEqual([
+      { id: book.seriesId, name: 'Mistborn', books: [expect.objectContaining({ id: book.id })] },
+    ])
+    const detail = await (await call(`/api/series/${book.seriesId}`)).json()
+    expect(detail.series.books[0].chapters[0].title).toBe('Preface')
+
+    const preface = book.chapters[0].id
+    const all = await (await call(`/api/series/${book.seriesId}/lore`)).json()
+    expect(all.lore.map((e: { name: string }) => e.name)).toContain('Kelsier')
+    const early = await call(
+      `/api/series/${book.seriesId}/lore?upToBook=${book.id}&upToChapter=${preface}`
+    )
+    expect((await early.json()).lore[0].parts[0]).toMatchObject({ spoiler: true, highlights: [] })
+    const inBook = await (await call(`/api/books/${book.id}/lore?upTo=${preface}`)).json()
+    expect(inBook.lore[0]).toMatchObject({ name: 'Kelsier', spoiler: true })
+  })
+
+  it('renames and deletes a series', async () => {
+    const { series } = await (await call('/api/series')).json()
+    const renamed = await json('PATCH', `/api/series/${series[0].id}`, { name: 'Mistborn Era 1' })
+    expect((await renamed.json()).series.name).toBe('Mistborn Era 1')
+    expect((await json('PATCH', `/api/series/${series[0].id}`, { name: '' })).status).toBe(400)
+    expect((await call(`/api/series/${series[0].id}`, { method: 'DELETE' })).status).toBe(200)
+    expect((await call(`/api/series/${series[0].id}`)).status).toBe(404)
+    expect((await (await call('/api/books')).json()).books[0].series).toBeNull()
+  })
+})
+
 describe('settings', () => {
   it('overrides a color mapping and resets it', async () => {
     const set = await json('PUT', '/api/colors', {

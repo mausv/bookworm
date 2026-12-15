@@ -12,19 +12,22 @@ import {
   updateHighlight,
 } from '@/lib/highlights'
 import { addHighlight } from '@/lib/import'
-import { listLore, upsertLore } from '@/lib/lore'
+import { listLore, seriesLore, upsertLore } from '@/lib/lore'
+import { setSeries } from '@/lib/series'
 import { highlightType, id, loreKind, tags, vocabStatus } from '@/lib/validation'
 import { listVocab, setVocabStatus, updateVocab } from '@/lib/vocab'
+import { HIGHLIGHT_TYPES } from '@/shared/types'
 
 const INSTRUCTIONS = `Reading highlights from the user's books (Kindle, Readest), organized as book → chapter → highlight.
 Highlight types follow the user's color convention:
 - vocab (yellow): a word or phrase the user didn't know. Each has a vocab entry (term, definition, part of speech, examples, synonyms, antonyms, translation, status new|learning|known). The highlight text may include surrounding words; the term is the word itself.
 - quote (orange): a phrase the user liked.
-- lore (blue/aqua): book lore — world, characters, places, factions, events. Lore entries are a per-book wiki linked to the highlights they come from.
+- lore (blue/aqua): book lore — world, characters, places, factions, events. Lore entries are a per-book wiki linked to the highlights they come from. Books can be grouped into a series (set_series); entries with the same name across its books are read together as one series wiki (get_lore with series_id).
 - unclassified: no color info (e.g. Kindle My Clippings.txt) or an unmapped color; the user triages these.
 Notes on highlights are the user's own words (for vocab they are often the user's own definition).
 Definitions marked "dictionary" come from Wiktionary's first sense and may not fit the context. Quotes can carry an explanation (add_explanations); get_book reports how many words lack a definition and quotes lack an explanation.
 The user reads in English and Spanish. Vocab entries carry a translation into the other language (set_translations); definitions stay in the book's language.
+The user may still be reading a book: get_book reports readUpTo, the last chapter they highlighted. Never reveal plot beyond it, and pass it as up_to_chapter_id to get_lore to read the wiki as it stands at that point.
 List tools return { items, nextCursor }; pass nextCursor back as cursor to get the next page. Ids come from list results.`
 
 function compact<T extends Record<string, unknown>>(value: T) {
@@ -52,6 +55,17 @@ const pageInput = {
 const bookId = id.describe('Book id from list_books')
 const chapterId = id.describe('Chapter id from get_book')
 const wordList = z.array(z.string().trim().min(1).max(100)).max(10).optional()
+
+function loreItem(entry: ReturnType<typeof listLore>[number]) {
+  return compact({
+    id: entry.id,
+    body: entry.spoiler ? undefined : entry.body || undefined,
+    notesHidden: entry.spoiler && entry.body ? true : undefined,
+    highlights: entry.highlights.map((h) =>
+      compact({ id: h.id, text: h.text, chapter: h.chapter })
+    ),
+  })
+}
 
 function highlightItem(h: ReturnType<typeof listHighlights>['items'][number], withBook: boolean) {
   return compact({
@@ -91,6 +105,8 @@ export function createMcpServer(userId: string) {
             title: b.title,
             author: b.author,
             language: b.language,
+            series: b.series,
+            seriesPosition: b.seriesPosition,
             counts: b.counts,
             missing: b.missing,
           })
@@ -102,23 +118,28 @@ export function createMcpServer(userId: string) {
     'get_book',
     {
       description:
-        'Summary of one book: counts per type, number of lore entries, and its chapters in reading order with per-chapter counts.',
+        'Summary of one book: its series, counts per type, number of lore entries, its chapters in reading order with per-chapter counts, and readUpTo, the last chapter with a highlight (how far the user has read).',
       inputSchema: { book_id: bookId },
       annotations: read,
     },
     ({ book_id }) => {
       const book = getBook(userId, book_id)
       if (!book) return reply({ error: 'Book not found' })
+      const readUpTo = book.chapters.findLast((c) => HIGHLIGHT_TYPES.some((t) => c.counts[t] > 0))
       return reply(
         compact({
           id: book.id,
           title: book.title,
           author: book.author,
           language: book.language,
+          series: book.series,
+          seriesId: book.seriesId,
+          seriesPosition: book.seriesPosition,
           counts: book.counts,
           loreEntries: book.loreEntries,
           missing: book.missing,
           chapters: book.chapters.map((c) => ({ id: c.id, title: c.title, counts: c.counts })),
+          readUpTo: readUpTo && { id: readUpTo.id, title: readUpTo.title },
         })
       )
     }
@@ -236,24 +257,57 @@ export function createMcpServer(userId: string) {
     'get_lore',
     {
       description:
-        'The lore wiki of a book: entries (character, place, faction, event, concept, other) with their body and source highlights.',
-      inputSchema: { book_id: bookId, kind: loreKind.optional() },
+        'The lore wiki of a book, or of a whole series: entries (character, place, faction, event, concept, other) with their body and source highlights. With series_id, entries that share a name across the books come back as one entry with a part per book, in reading order. To avoid spoilers pass up_to_chapter_id (with up_to_book_id in a series): highlights after that chapter and entries first met later are left out, books after it are dropped, and notes that may reach past it are withheld (notesHidden).',
+      inputSchema: {
+        book_id: bookId.optional(),
+        series_id: id.optional().describe('Series id from list_books or get_book'),
+        kind: loreKind.optional(),
+        up_to_book_id: bookId.optional().describe('In a series: the book being read'),
+        up_to_chapter_id: chapterId.optional().describe('Show the wiki as of this chapter'),
+      },
       annotations: read,
     },
-    ({ book_id, kind }) =>
-      reply({
-        entries: listLore(userId, book_id, kind).map((e) =>
-          compact({
-            id: e.id,
+    ({ book_id, series_id, kind, up_to_book_id, up_to_chapter_id }) => {
+      if (series_id) {
+        if (up_to_chapter_id && !up_to_book_id) {
+          return reply({ error: 'Give up_to_book_id with up_to_chapter_id in a series' })
+        }
+        const entries = seriesLore(userId, series_id, {
+          kind,
+          upTo: up_to_book_id ? { bookId: up_to_book_id, chapterId: up_to_chapter_id } : undefined,
+        })
+        if (!entries) return reply({ error: 'Series not found' })
+        return reply({
+          entries: entries.map((e) => ({
             name: e.name,
             kind: e.kind,
-            body: e.body || undefined,
-            highlights: e.highlights.map((h) =>
-              compact({ id: h.id, text: h.text, chapter: h.chapter })
-            ),
-          })
-        ),
+            parts: e.parts.map((part) => ({ book: part.bookTitle, ...loreItem(part) })),
+          })),
+        })
+      }
+      if (!book_id) return reply({ error: 'Give book_id or series_id' })
+      return reply({
+        entries: listLore(userId, book_id, { kind, upToChapterId: up_to_chapter_id }).map((e) => ({
+          name: e.name,
+          kind: e.kind,
+          ...loreItem(e),
+        })),
       })
+    }
+  )
+
+  server.registerTool(
+    'set_series',
+    {
+      description:
+        'Group books into a series, in reading order: book_ids take positions 1, 2, 3… in the order given, and the series is created if it does not exist. Pass series null to take the books out of their series. Books in a series share one lore wiki across their entries (get_lore with series_id).',
+      inputSchema: {
+        series: z.string().trim().min(1).max(200).nullable().describe('Series name, e.g. Mistborn'),
+        book_ids: z.array(bookId).min(1).max(100),
+      },
+      annotations: write,
+    },
+    ({ series, book_ids }) => reply(setSeries(userId, series, book_ids))
   )
 
   server.registerTool(
@@ -470,7 +524,7 @@ export function createMcpServer(userId: string) {
     'upsert_lore_entry',
     {
       description:
-        'Create or update a lore wiki entry of a book, matched by name (case-insensitive). The body replaces the existing body when given; highlight_ids are added as source highlights (must belong to the book). Write bodies in Markdown and avoid spoilers beyond the highlights.',
+        'Create or update a lore wiki entry of a book, matched by name (case-insensitive). The body replaces the existing body when given; highlight_ids are added as source highlights (must belong to the book). Write bodies in Markdown and avoid spoilers beyond the highlights. In a series, give each book its own entry under the same name, covering only what that book reveals, so the series wiki can be read up to any book.',
       inputSchema: {
         book_id: bookId,
         name: z.string().trim().min(1).max(200),

@@ -18,10 +18,18 @@ import {
 import { defineMissing } from '@/lib/dictionary'
 import { bookMarkdown, jsonDump, vocabTsv } from '@/lib/export'
 import { addHighlight, importContent } from '@/lib/import'
-import { deleteLore, listLore, unlinkLoreHighlight, updateLore, upsertLore } from '@/lib/lore'
+import {
+  deleteLore,
+  listLore,
+  seriesLore,
+  unlinkLoreHighlight,
+  updateLore,
+  upsertLore,
+} from '@/lib/lore'
 import { listConnectedClients, revokeConnectedClient } from '@/lib/oauth'
 import { recordReviews, studySummary } from '@/lib/history'
 import { dueCounts, dueQueue } from '@/lib/queue'
+import { deleteSeries, getSeries, listSeries, renameSeries } from '@/lib/series'
 import { answerQuiz, buildMatch, buildQuiz } from '@/lib/quiz'
 import {
   addTagsSchema,
@@ -42,6 +50,7 @@ import {
   vocabSort,
   source,
   scopeSchema,
+  seriesUpdateSchema,
   vocabStatus,
   vocabUpdateSchema,
 } from '@/lib/validation'
@@ -116,9 +125,37 @@ export const api = new Hono<Env>()
   .get('/books/:id/tags', (c) => c.json({ tags: listTags(c.get('userId'), c.req.param('id')) }))
   .get('/books/:id/lore', (c) =>
     c.json({
-      lore: listLore(c.get('userId'), c.req.param('id'), query(loreKind, c.req.query('kind'))),
+      lore: listLore(c.get('userId'), c.req.param('id'), {
+        kind: query(loreKind, c.req.query('kind')),
+        upToChapterId: c.req.query('upTo') || undefined,
+      }),
     })
   )
+
+  .get('/series', (c) => c.json({ series: listSeries(c.get('userId')) }))
+  .get('/series/:id', (c) => {
+    const found = getSeries(c.get('userId'), c.req.param('id'))
+    return found ? c.json({ series: found }) : c.json({ error: 'Series not found' }, 404)
+  })
+  .patch('/series/:id', async (c) => {
+    const parsed = await parseJson(c, seriesUpdateSchema)
+    if (!parsed.success) return invalid(c, parsed.error)
+    const result = renameSeries(c.get('userId'), c.req.param('id'), parsed.data.name)
+    return 'error' in result && result.error?.startsWith('You already')
+      ? c.json({ error: result.error }, 409)
+      : respond(c, result)
+  })
+  .delete('/series/:id', (c) => respond(c, deleteSeries(c.get('userId'), c.req.param('id'))))
+  .get('/series/:id/lore', (c) => {
+    const upToBook = c.req.query('upToBook')
+    const lore = seriesLore(c.get('userId'), c.req.param('id'), {
+      kind: query(loreKind, c.req.query('kind')),
+      upTo: upToBook
+        ? { bookId: upToBook, chapterId: c.req.query('upToChapter') || undefined }
+        : undefined,
+    })
+    return lore ? c.json({ lore }) : c.json({ error: 'Series not found' }, 404)
+  })
 
   .get('/highlights', (c) =>
     c.json(

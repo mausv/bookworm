@@ -57,6 +57,13 @@
       "when": 1797312804025,
       "tag": "0007_vocab_schedule",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1797313506767,
+      "tag": "0008_series",
+      "breakpoints": true
     }
   ]
 }
