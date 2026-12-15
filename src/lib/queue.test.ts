@@ -101,7 +101,7 @@ describe('buildQuiz', () => {
         v.term,
       ])
     )
-    const picked = buildQuiz(userId, { bookId: book.id }, { count: 4 }).map((q) =>
+    const picked = buildQuiz(userId, { bookId: book.id }, { count: 4, now }).map((q) =>
       terms.get(q.vocabId)
     )
     expect(picked.slice(0, 2).sort()).toEqual(['overdue', 'today'])

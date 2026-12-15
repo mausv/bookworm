@@ -98,12 +98,16 @@ function byUrgency(now: number) {
 export function buildQuiz(
   userId: string,
   scope: QuizScope,
-  { count = 10, mode = 'mixed' }: { count?: number; mode?: QuizMode | 'mixed' } = {},
+  {
+    count = 10,
+    mode = 'mixed',
+    now = Date.now(),
+  }: { count?: number; mode?: QuizMode | 'mixed'; now?: number } = {},
   random = Math.random
 ): QuizQuestion[] {
   const inScope = scopedVocab(userId, scope)
   const pool = inScope.length >= 4 ? inScope : scopedVocab(userId, {})
-  const picked = shuffle(inScope, random).sort(byUrgency(Date.now())).slice(0, count)
+  const picked = shuffle(inScope, random).sort(byUrgency(now)).slice(0, count)
 
   return picked.map((v) => {
     const direction: QuizDirection = random() < 0.5 ? 'definition' : 'term'
