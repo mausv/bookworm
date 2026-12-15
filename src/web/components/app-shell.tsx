@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { api } from '@/web/lib/api'
 import { authClient } from '@/web/lib/auth-client'
 import { type MessageKey, useT } from '@/web/lib/i18n'
+import { useReviewSync } from '@/web/lib/sync'
 import type { Book, DueCounts } from '@/web/lib/types'
 import { loginPath, withQuery } from '@/web/lib/url'
 import { cn } from '@/web/lib/utils'
@@ -34,6 +35,7 @@ export function RequireAuth() {
 export function AppShell() {
   const t = useT()
   const [importing, setImporting] = useState(false)
+  useReviewSync()
   const books = useQuery({
     queryKey: ['books'],
     queryFn: () => api<{ books: Book[] }>('/books'),

@@ -1,16 +1,5 @@
 import { type Grade, reschedule } from '@/lib/schedule'
-import { api } from './api'
 import type { Vocab } from './types'
-
-export interface ReviewInput {
-  vocabId: string
-  mode: 'card' | 'match'
-  grade: Grade
-}
-
-export function postReviews(reviews: ReviewInput[]) {
-  return api<{ recorded: number }>('/reviews', { method: 'POST', json: { reviews } })
-}
 
 export function nextDue(
   card: Pick<Vocab, 'dueAt' | 'intervalDays' | 'ease'>,

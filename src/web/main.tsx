@@ -16,7 +16,17 @@ import { SettingsPage } from './pages/settings'
 import { SignupPage } from './pages/signup'
 import { TriagePage } from './pages/triage'
 
-const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1 } } })
+// offlineFirst lets requests reach the service worker's cache when there is no connection.
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: { retry: 1, networkMode: 'offlineFirst' },
+    mutations: { networkMode: 'offlineFirst' },
+  },
+})
+
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  void navigator.serviceWorker.register('/sw.js')
+}
 
 function NotFound() {
   const t = useT()

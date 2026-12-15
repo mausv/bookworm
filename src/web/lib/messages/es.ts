@@ -271,6 +271,11 @@ export const es: Messages = {
   'review.due': { one: '1 palabra pendiente', other: '{count} palabras pendientes' },
   'review.fresh': { one: '1 nueva', other: '{count} nuevas' },
   'review.caughtUp': 'Nada pendiente por ahora',
+  'review.unsent': {
+    one: '1 repaso guardado en este dispositivo. Se sincroniza cuando vuelvas a tener conexión.',
+    other:
+      '{count} repasos guardados en este dispositivo. Se sincronizan cuando vuelvas a tener conexión.',
+  },
 
   'cards.filterDue': 'Para hoy',
   'cards.filterNew': 'Nuevas',

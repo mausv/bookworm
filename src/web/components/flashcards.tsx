@@ -8,7 +8,8 @@ import type { Grade } from '@/lib/schedule'
 import type { VocabStatus } from '@/shared/types'
 import { api } from '@/web/lib/api'
 import { type MessageKey, useLocale, useT } from '@/web/lib/i18n'
-import { nextDue, postReviews, splitTerm } from '@/web/lib/review'
+import { nextDue, splitTerm } from '@/web/lib/review'
+import { pendingReviews, postReviews } from '@/web/lib/sync'
 import { timeUntil } from '@/web/lib/time'
 import type { DueQueue, Page, Vocab } from '@/web/lib/types'
 import { withQuery } from '@/web/lib/url'
@@ -50,7 +51,12 @@ export function Flashcards({ scope }: { scope: Scope }) {
             tz: new Date().getTimezoneOffset(),
           })
         )
-        return { cards: queue.items, waiting: queue.waiting, startedAt: Date.now() }
+        const unsent = new Set(pendingReviews().map((r) => r.vocabId))
+        return {
+          cards: queue.items.filter((card) => !unsent.has(card.id)),
+          waiting: queue.waiting,
+          startedAt: Date.now(),
+        }
       }
       const pages = await Promise.all(
         FILTERS[filter].statuses.map((status) =>

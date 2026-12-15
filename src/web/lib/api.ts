@@ -7,6 +7,15 @@ interface Options {
   json?: unknown
 }
 
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number
+  ) {
+    super(message)
+  }
+}
+
 async function send(path: string, init: RequestInit) {
   const res = await fetch(`/api${path}`, init)
   if (res.status === 401) {
@@ -30,7 +39,7 @@ export async function api<T>(path: string, { method = 'GET', json }: Options = {
     headers: json === undefined ? undefined : { 'content-type': 'application/json' },
     body: json === undefined ? undefined : JSON.stringify(json),
   })
-  if (!res.ok) throw new Error(await errorMessage(res))
+  if (!res.ok) throw new ApiError(await errorMessage(res), res.status)
   return res.json()
 }
 

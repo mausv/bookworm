@@ -271,6 +271,10 @@ export const en = {
   'review.due': { one: '1 word due', other: '{count} words due' },
   'review.fresh': { one: '1 new', other: '{count} new' },
   'review.caughtUp': 'Nothing due right now',
+  'review.unsent': {
+    one: '1 review saved on this device. It syncs when you’re back online.',
+    other: '{count} reviews saved on this device. They sync when you’re back online.',
+  },
 
   'cards.filterDue': 'Due today',
   'cards.filterNew': 'New',

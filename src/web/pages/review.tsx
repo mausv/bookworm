@@ -8,6 +8,7 @@ import { MatchGame } from '@/web/components/match-game'
 import { Quiz } from '@/web/components/quiz'
 import { api } from '@/web/lib/api'
 import { useT } from '@/web/lib/i18n'
+import { usePendingReviews } from '@/web/lib/sync'
 import type { Book, BookDetail, DueCounts } from '@/web/lib/types'
 import { withQuery } from '@/web/lib/url'
 import { cn } from '@/web/lib/utils'
@@ -32,6 +33,7 @@ export function ReviewPage() {
   const chapterId = params.get('chapterId') ?? undefined
   const mode = MODES.find((m) => m.value === params.get('mode'))?.value ?? 'cards'
   const revise = params.get('revise') === 'true' && (mode === 'quiz' || mode === 'cards')
+  const unsent = usePendingReviews().length
 
   const books = useQuery({
     queryKey: ['books'],
@@ -137,6 +139,12 @@ export function ReviewPage() {
               ]
                 .filter(Boolean)
                 .join(' · ')}
+        </p>
+      )}
+
+      {unsent > 0 && (
+        <p role="status" className="rounded-lg bg-muted/60 px-3 py-2 text-sm">
+          {t('review.unsent', { count: unsent })}
         </p>
       )}
 
